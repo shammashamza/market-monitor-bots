@@ -57,7 +57,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 <div class="wrap">
 <header>
   <div class="logo">Market Monitor <span>Bots</span></div>
-  <div style="display:flex;gap:8px;align-items:center"><div class="badge">● LIVE · Gold · US100 · paper trading</div><button id="themeBtn" onclick="toggleTheme()" title="Switch dark / light mode">☀️ Light</button></div>
+  <div style="display:flex;gap:8px;align-items:center"><div class="badge">● LIVE · Gold · US100 · paper trading</div><button id="soundBtn" onclick="toggleSound()" title="Alert sound on/off">🔊 Sound</button><button id="themeBtn" onclick="toggleTheme()" title="Switch dark / light mode">☀️ Light</button></div>
 </header>
 
 <h1>One signal. Two markets.<br>Zero emotion.</h1>
@@ -110,6 +110,32 @@ function applyTheme(t){document.documentElement.dataset.theme=t;localStorage.set
   const b=document.getElementById("themeBtn");if(b)b.textContent=t==="dark"?"☀️ Light":"🌙 Dark";}
 function toggleTheme(){applyTheme(curTheme()==="dark"?"light":"dark");chart();}
 applyTheme(localStorage.getItem("mmb-theme")||"dark");
+let audioCtx=null;
+function soundOn(){return localStorage.getItem("mmb-sound")!=="off";}
+function applySound(){const b=document.getElementById("soundBtn");
+  if(b)b.textContent=soundOn()?"🔊 Sound":"🔇 Muted";}
+function toggleSound(){localStorage.setItem("mmb-sound",soundOn()?"off":"on");applySound();
+  if(soundOn())playAlertSound();}
+function playAlertSound(){
+  if(!soundOn())return;
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended")audioCtx.resume();
+    [880,1174.66,1567.98,1174.66,1567.98].forEach((f,i)=>{
+      const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+      o.type="sine";o.frequency.value=f;o.connect(g);g.connect(audioCtx.destination);
+      const t=audioCtx.currentTime+i*0.18;
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(0.18,t+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+0.32);
+      o.start(t);o.stop(t+0.35);});
+  }catch(e){}
+}
+document.addEventListener("pointerdown",()=>{ // unlock audio on first tap (browser rule)
+  try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==="suspended")audioCtx.resume();}catch(e){}
+},{once:true});
+applySound();
 const fmt=(v,d=2)=>Number(v).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -259,9 +285,7 @@ function showAPlus(m,pl){
    <p class="muted" style="margin:10px 0 0">Paper-trading signal only. No profit is guaranteed.</p>`;
   document.getElementById("aplus").style.display="flex";
   if(navigator.vibrate)navigator.vibrate([120,60,120]);
-  try{const ctx=new (window.AudioContext||window.webkitAudioContext)();
-    const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;
-    o.connect(g);g.connect(ctx.destination);g.gain.value=.06;o.start();o.stop(ctx.currentTime+.35);}catch(e){}
+  playAlertSound();
   if(window.Notification&&Notification.permission==="granted")
     new Notification("⭐ A+ setup: "+m.name+" "+pl.dir,{body:"Entry "+fmt(pl.entry,m.dec)+" · SL "+fmt(pl.sl,m.dec)+" · TP "+fmt(pl.tp,m.dec)});
 }
