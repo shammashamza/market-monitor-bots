@@ -186,7 +186,7 @@ function plan(m){
   const entry=dir==="SHORT"?Math.max(m.price,zone):Math.min(m.price,zone);
   const sl=dir==="SHORT"?entry+1.5*atr:entry-1.5*atr;
   const tp=dir==="SHORT"?entry-2.5*atr:entry+2.5*atr;
-  const riskDist=Math.abs(entry-sl), size=100/riskDist;
+  const riskDist=Math.abs(entry-sl), size=1/riskDist;
   // Chart timeframe aligned to the signal: 4h = trend, 1h = setup, 15m = entry trigger
   const tf=aligned===3?{iv:"15",label:"15m entry chart · 1h setup + 4h trend aligned"}
         :aligned===2?{iv:"60",label:"1h setup chart · 4h trend filter"}
@@ -206,7 +206,7 @@ function renderSignal(m){
    <div class="kv"><span>🛑 Stop-loss (1.5×ATR)</span><b style="color:var(--red)">${fmt(pl.sl,m.dec)}</b></div>
    <div class="kv"><span>✅ Take-profit (2.5×ATR)</span><b style="color:var(--green)">${fmt(pl.tp,m.dec)}</b></div>
    <div class="kv"><span>Reward : risk</span><b>1.67 : 1</b></div>
-   <div class="kv"><span>Risk per trade</span><b>1% = $100</b></div>
+   <div class="kv"><span>Risk per trade</span><b>1% = $1</b></div>
    <div class="kv"><span>Position size</span><b>${pl.size.toFixed(3)} units</b></div>
    <div class="kv"><span>SL / TP distance</span><b>${fmt(pl.riskDist,m.dec)} / ${fmt(pl.tpDist,m.dec)} pts</b></div>
    <p class="muted" style="margin:8px 0 0">📐 ${pl.tf.label}<br>Move SL to breakeven at +1R (${fmt(pl.dir==="LONG"?pl.entry+pl.riskDist:pl.entry-pl.riskDist,m.dec)}). Max 2 trades/day · max daily loss 2%. ${live?"Invalidated beyond stop-loss.":"Levels activate only when grade improves to B or A."}</p>`;
@@ -289,7 +289,7 @@ let period="day";
 function loadTrades(){try{return JSON.parse(localStorage.getItem("mmb-trades")||"null")}catch(e){return null}}
 function saveTrades(t){localStorage.setItem("mmb-trades",JSON.stringify(t));}
 function getTrades(){let t=loadTrades();
-  if(!t){t=[{id:"seed1",market:"gold",dir:"SHORT",grade:"A",entry:3667.04,sl:3691.94,tp:3625.53,size:4.025,
+  if(!t){t=[{id:"seed1",market:"gold",dir:"SHORT",grade:"A",entry:3667.04,sl:3691.94,tp:3625.53,size:0.040,
     openedAt:Date.now()-864e5,activatedAt:Date.now()-864e5,status:"running",be:false}];saveTrades(t);}
   return t;}
 function tradeR(tr,price){const risk=Math.abs(tr.entry-tr.sl);
@@ -359,7 +359,7 @@ function renderResults(){
     <div class="card"><div class="muted">❌ Losses</div><div class="price" style="color:var(--red)">${losses}</div></div>
     <div class="card"><div class="muted">🟡 Breakeven</div><div class="price" style="color:var(--gold)">${bes}</div></div>
     <div class="card"><div class="muted">Win rate</div><div class="price">${decided?pct+"%":"—"}</div>
-      <div class="muted">Net ${netR>=0?"+":""}${netR.toFixed(2)}R · $${(netR*100).toFixed(0)} paper</div></div></div>`;
+      <div class="muted">Net ${netR>=0?"+":""}${netR.toFixed(2)}R · $${(netR*1).toFixed(2)} paper</div></div></div>`;
   html+=running.length?running.map(t=>{const d=DATA[t.market];
     const r=d&&t.status==="running"?tradeR(t,d.price):0;
     const pctBar=Math.max(0,Math.min(100,(r+1)/2.67*100));
@@ -451,7 +451,9 @@ function render(){
   document.getElementById("bots").innerHTML=MARKETS.map(x=>{const d=DATA[x.id];return `
    <div class="card"><h3>${x.bot}</h3><p class="muted">${x.name} (${x.label}) · 1% risk/trade · SL 1.5×ATR · TP 2.5×ATR · max 2 trades/day</p>
    <div class="sig ${d?d.signal.toLowerCase():"watch"}">${d?d.signal+" "+(d.score>0?"+":"")+d.score:"—"}</div></div>`}).join("");
-  const paper=JSON.parse(localStorage.getItem("mmb-paper")||'{"balance":10023.41,"note":"Open paper SHORT Gold @ 3,667.04 · SL 3,691.94 · TP 3,625.53"}');
+  let paper=JSON.parse(localStorage.getItem("mmb-paper-v2")||'{"balance":100,"note":"Starting paper balance $100 · 1% risk = $1 per trade"}');
+  const closedNet=getTrades().filter(t=>t.closedAt).reduce((a,t)=>a+(t.resultR||0),0);
+  paper={balance:100+closedNet,note:"Starting balance $100 · 1% risk = $1/trade · balance moves with closed paper trades"};
   document.getElementById("paper").innerHTML=
     `<div class="kv"><span>Paper balance</span><b>$${fmt(paper.balance)}</b></div><p class="muted">${paper.note}</p>`;
   document.getElementById("updated").textContent="Updated "+new Date().toLocaleTimeString()+" · refreshes every 60 seconds";
