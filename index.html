@@ -121,15 +121,18 @@ function playAlertSound(){
   try{
     audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
     if(audioCtx.state==="suspended")audioCtx.resume();
-    [880,1174.66,1567.98,1174.66,1567.98].forEach((f,i)=>{
+    // Urgent A+ alert: three rising bursts, repeated twice (~2s)
+    const burst=[1046.5,1318.5,1568,2093];
+    for(let r=0;r<2;r++)burst.forEach((f,i)=>{
       const o=audioCtx.createOscillator(),g=audioCtx.createGain();
-      o.type="sine";o.frequency.value=f;o.connect(g);g.connect(audioCtx.destination);
-      const t=audioCtx.currentTime+i*0.18;
+      o.type="triangle";o.frequency.value=f;o.connect(g);g.connect(audioCtx.destination);
+      const t=audioCtx.currentTime+r*1.05+i*0.22;
       g.gain.setValueAtTime(0.0001,t);
-      g.gain.exponentialRampToValueAtTime(0.18,t+0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001,t+0.32);
-      o.start(t);o.stop(t+0.35);});
+      g.gain.exponentialRampToValueAtTime(0.28,t+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+0.38);
+      o.start(t);o.stop(t+0.4);});
   }catch(e){}
+  if(navigator.vibrate)navigator.vibrate([250,100,250,100,500,100,250]);
 }
 document.addEventListener("pointerdown",()=>{ // unlock audio on first tap (browser rule)
   try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
@@ -284,7 +287,6 @@ function showAPlus(m,pl){
      <button style="flex:1" onclick="closeAPlus()">Dismiss</button></p>
    <p class="muted" style="margin:10px 0 0">Paper-trading signal only. No profit is guaranteed.</p>`;
   document.getElementById("aplus").style.display="flex";
-  if(navigator.vibrate)navigator.vibrate([120,60,120]);
   playAlertSound();
   if(window.Notification&&Notification.permission==="granted")
     new Notification("⭐ A+ setup: "+m.name+" "+pl.dir,{body:"Entry "+fmt(pl.entry,m.dec)+" · SL "+fmt(pl.sl,m.dec)+" · TP "+fmt(pl.tp,m.dec)});
