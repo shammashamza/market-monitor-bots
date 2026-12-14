@@ -46,6 +46,10 @@ small{color:var(--muted)}a{color:var(--gold)}
 #tfbar i{display:block;height:100%;background:var(--gold);border-radius:999px}
 .chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin:2px 2px 0 0;font-size:12px;font-weight:700}
 @media(max-width:860px){.chartwrap{grid-template-columns:1fr}#tv{height:72vh;min-height:500px}#ladder{right:50px}.mark{font-size:10px;padding:1px 5px}}
+#aplus{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.65);padding:16px}
+#aplus .box{background:var(--card);color:var(--text);border:2px solid var(--gold);border-radius:20px;padding:24px;max-width:420px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5);animation:pop .25s ease}
+@keyframes pop{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
+#aplus .big{font-size:30px;font-weight:900}
 footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid var(--line);padding-top:16px}
 </style>
 </head>
@@ -93,6 +97,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 <b>Risk disclaimer:</b> Trading Gold, indices and CFDs carries a high risk of loss and you may lose part or all of your capital. No bot can guarantee profit; past or paper performance does not guarantee future results. This site is an educational market monitor with paper trading only — not financial advice, and it never asks for your broker password or API keys. Live prices: OANDA XAU/USD and US100 via TradingView.
 </footer>
 </div>
+<div id="aplus" role="dialog" aria-modal="true"><div class="box" id="aplusBox"></div></div>
 
 <script>
 const MARKETS=[
@@ -127,7 +132,7 @@ async function fetchMarket(m){
 function plan(m){
   const dir=m.score<0?"SHORT":"LONG";
   const aligned=m.reads.filter(r=>(r.score<0)===(m.score<0)).length;
-  const grade=(Math.abs(m.score)>=65&&aligned===3)?"A":(Math.abs(m.score)>=55&&aligned>=2)?"B":"C";
+  const grade=(Math.abs(m.score)>=75&&aligned===3)?"A+":(Math.abs(m.score)>=65&&aligned===3)?"A":(Math.abs(m.score)>=55&&aligned>=2)?"B":"C";
   const atr=m.reads[1].atr, zone=(m.reads[1].e9+m.reads[1].e21)/2;
   const entry=dir==="SHORT"?Math.max(m.price,zone):Math.min(m.price,zone);
   const sl=dir==="SHORT"?entry+1.5*atr:entry-1.5*atr;
@@ -230,6 +235,38 @@ function tickCounter(){
    <div class="muted">15m ${fmtLeft(tfLeft(900))} · 1h ${fmtLeft(tfLeft(3600))} · 4h ${fmtLeft(tfLeft(14400))} — signal re-checks at candle close</div>`;
 }
 setInterval(()=>{tickCounter();tickSessions();},1000);
+function checkAPlus(){
+  for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;const pl=plan(d);
+    if(pl.grade!=="A+"||!isOpenAt(new Date()))continue;
+    const sig=m.id+pl.dir+Math.round(pl.entry);
+    if(localStorage.getItem("mmb-aplus-shown")===sig)continue;
+    localStorage.setItem("mmb-aplus-shown",sig);
+    showAPlus(d,pl);return;}
+}
+function showAPlus(m,pl){
+  const cls=pl.dir==="LONG"?"buy":"sell";
+  document.getElementById("aplusBox").innerHTML=`
+   <div class="big">⭐ A+ SETUP</div>
+   <div class="sig ${cls}" style="font-size:24px">${m.name} ${pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT"} · confidence ${m.score>0?"+":""}${m.score}/100</div>
+   <p class="muted">3/3 timeframes aligned · ${pl.tf.label}</p>
+   <div class="kv"><span>🎯 Entry</span><b>${fmt(pl.entry,m.dec)}</b></div>
+   <div class="kv"><span>🛑 Stop-loss</span><b style="color:var(--red)">${fmt(pl.sl,m.dec)}</b></div>
+   <div class="kv"><span>✅ Take-profit</span><b style="color:var(--green)">${fmt(pl.tp,m.dec)}</b></div>
+   <div class="kv"><span>Reward:risk · size @1% risk</span><b>1.67 · ${pl.size.toFixed(3)} units</b></div>
+   <p style="display:flex;gap:8px;margin:16px 0 0">
+     <button class="cta" style="flex:1" onclick="closeAPlus('${m.id}')">View chart</button>
+     <button style="flex:1" onclick="closeAPlus()">Dismiss</button></p>
+   <p class="muted" style="margin:10px 0 0">Paper-trading signal only. No profit is guaranteed.</p>`;
+  document.getElementById("aplus").style.display="flex";
+  if(navigator.vibrate)navigator.vibrate([120,60,120]);
+  try{const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;
+    o.connect(g);g.connect(ctx.destination);g.gain.value=.06;o.start();o.stop(ctx.currentTime+.35);}catch(e){}
+  if(window.Notification&&Notification.permission==="granted")
+    new Notification("⭐ A+ setup: "+m.name+" "+pl.dir,{body:"Entry "+fmt(pl.entry,m.dec)+" · SL "+fmt(pl.sl,m.dec)+" · TP "+fmt(pl.tp,m.dec)});
+}
+function closeAPlus(id){document.getElementById("aplus").style.display="none";
+  if(id){selectMarket(id);document.getElementById("tv").scrollIntoView({behavior:"smooth"});}}
 function setup(m,session){
   const {dir,aligned,grade,entry,sl,tp,size}=plan(m);
   if(grade==="C")return `<div class="kv"><span><b>${session}</b></span><span class="watch">Grade C — no quality trade</span></div>
@@ -284,9 +321,11 @@ function chart(){
 function selectMarket(id){current=id;render();chart();}
 async function refresh(){
   for(const m of MARKETS){try{DATA[m.id]=await fetchMarket(m);}catch(e){console.warn(m.id,e);}}
-  render();
+  render();checkAPlus();
 }
 refresh();chart();setInterval(refresh,60000);
+if(new URLSearchParams(location.search).get("test")==="aplus")
+  setTimeout(()=>{const m=DATA[current];if(m)showAPlus(m,plan(m));},2500);
 </script>
 </body>
 </html>
