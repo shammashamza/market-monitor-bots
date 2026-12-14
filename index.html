@@ -209,6 +209,13 @@ function fmtLeft(sec){const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=s
 function tickCounter(){
   const el=document.getElementById("tfcounter"); if(!el||!DATA[current])return;
   const pl=plan(DATA[current]);
+  if(!isOpenAt(new Date())){const nx=nextChange(false);
+    const left=nx?Math.max(0,Math.floor((nx-Date.now())/1000)):0;
+    el.innerHTML=`<div class="muted">⏸ TF counter paused — market closed</div>
+     <div class="big" style="color:var(--muted)">${fmtLeft(left)}</div>
+     <div id="tfbar"><i style="width:0%"></i></div>
+     <div class="muted">Candle countdown resumes at market open (${nx?nx.toLocaleString([],{weekday:"short",hour:"2-digit",minute:"2-digit",hour12:false}):"—"} your time). No counting during closed hours.</div>`;
+    return;}
   const secs={"15":900,"60":3600,"240":14400}[pl.tf.iv];
   const left=tfLeft(secs), pct=Math.round((1-left/secs)*100);
   el.innerHTML=`<div class="muted">⏱ ${pl.tf.iv==="15"?"15m":pl.tf.iv==="60"?"1h":"4h"} candle closes in</div>
