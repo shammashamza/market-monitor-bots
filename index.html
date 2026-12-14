@@ -266,8 +266,8 @@ function tickCounter(){
 setInterval(()=>{tickCounter();tickSessions();},1000);
 function checkAPlus(){
   for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;const pl=plan(d);
-    if(pl.grade!=="A+"||!isOpenAt(new Date()))continue;
-    const sig=m.id+pl.dir+Math.round(pl.entry);
+    if((pl.grade!=="A+"&&pl.grade!=="A")||!isOpenAt(new Date()))continue;
+    const sig=m.id+pl.grade+pl.dir+Math.round(pl.entry);
     if(localStorage.getItem("mmb-aplus-shown")===sig)continue;
     localStorage.setItem("mmb-aplus-shown",sig);
     showAPlus(d,pl);return;}
@@ -275,7 +275,7 @@ function checkAPlus(){
 function showAPlus(m,pl){
   const cls=pl.dir==="LONG"?"buy":"sell";
   document.getElementById("aplusBox").innerHTML=`
-   <div class="big">⭐ A+ SETUP</div>
+   <div class="big">⭐ ${pl.grade} SETUP</div>
    <div class="sig ${cls}" style="font-size:24px">${m.name} ${pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT"} · confidence ${m.score>0?"+":""}${m.score}/100</div>
    <p class="muted">3/3 timeframes aligned · ${pl.tf.label}</p>
    <div class="kv"><span>🎯 Entry</span><b>${fmt(pl.entry,m.dec)}</b></div>
