@@ -186,10 +186,10 @@ function plan(m){
   return {dir,aligned,grade,entry,sl,tp,size,riskDist,tpDist:Math.abs(tp-entry),tf,atr};
 }
 function renderSignal(m){
-  const pl=plan(m), live=pl.grade!=="C";
+  const pl=plan(m), live=(pl.grade==="A+"||pl.grade==="A");
   const cls=pl.dir==="LONG"?"buy":"sell";
   document.getElementById("signal").innerHTML=`
-   <div class="sig ${live?cls:"watch"}">${live?(pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT")+" · Grade "+pl.grade:"⚪ WAIT · Grade C — no trade"}</div>
+   <div class="sig ${live?cls:"watch"}">${live?(pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT")+" · Grade "+pl.grade:"⚪ WAIT · Grade "+pl.grade+" — no trade (A/A+ only)"}</div>
    <div class="muted">${m.name} · confidence ${m.score>0?"+":""}${m.score}/100 · ${pl.aligned}/3 timeframes aligned</div>
    <div>${m.reads.map(r=>`<span class="chip" style="color:${r.score>0?"var(--green)":r.score<0?"var(--red)":"var(--muted)"}">${r.label} ${r.score>0?"▲ LONG":r.score<0?"▼ SHORT":"—"} ${r.score>0?"+":""}${r.score}</span>`).join("")}</div>
    <div id="sessions"></div>
@@ -409,7 +409,7 @@ function closeAPlus(id){document.getElementById("aplus").style.display="none";
   if(id){selectMarket(id);document.getElementById("tv").scrollIntoView({behavior:"smooth"});}}
 function setup(m,session){
   const {dir,aligned,grade,entry,sl,tp,size}=plan(m);
-  if(grade==="C")return `<div class="kv"><span><b>${session}</b></span><span class="watch">Grade C — no quality trade</span></div>
+  if(grade!=="A+"&&grade!=="A")return `<div class="kv"><span><b>${session}</b></span><span class="watch">Grade ${grade} — no trade (A/A+ only)</span></div>
     <p class="muted">Confidence ${m.score>0?"+":""}${m.score}/100, ${aligned}/3 timeframes aligned. Waiting is the trade.</p>`;
   return `<div class="kv"><span><b>${session}</b></span><span class="${dir==="LONG"?"buy":"sell"}">Grade ${grade} ${dir}</span></div>
    <div class="kv"><span>Entry (pullback)</span><b>${fmt(entry,m.dec)}</b></div>
