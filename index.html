@@ -6,7 +6,8 @@
 <title>Market Monitor Bots — Gold · US100</title>
 <meta name="description" content="AI market monitor for Gold and US100. Live signals, graded London/New York session setups, paper trading. No profit is guaranteed.">
 <style>
-:root{--bg:#0b0f14;--card:#111827;--line:#1f2937;--text:#e5e7eb;--muted:#9ca3af;--gold:#f59e0b;--green:#22c55e;--red:#ef4444}
+:root{--bg:#0b0f14;--card:#111827;--card2:#0f172a;--btn:#1f2937;--line:#1f2937;--text:#e5e7eb;--muted:#9ca3af;--gold:#f59e0b;--green:#22c55e;--red:#ef4444}
+html[data-theme="light"]{--bg:#f4f6fa;--card:#ffffff;--card2:#eef2f7;--btn:#e5eaf1;--line:#d7dee8;--text:#111827;--muted:#5b6b7f;--gold:#d97706;--green:#16a34a;--red:#dc2626}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 .wrap{max-width:1280px;margin:auto;padding:20px 16px 48px}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
@@ -20,7 +21,7 @@ h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:28px 0 8px}
 .muted{color:var(--muted);font-size:13px}.price{font-size:32px;font-weight:800;margin:6px 0}
 .sig{font-size:20px;font-weight:800}.buy{color:var(--green)}.sell{color:var(--red)}.watch{color:var(--muted)}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
-button{background:#1f2937;color:var(--text);border:1px solid var(--line);border-radius:999px;padding:10px 18px;font-weight:700;cursor:pointer}
+button{background:var(--btn);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:10px 18px;font-weight:700;cursor:pointer}
 button.active{background:var(--gold);color:#111;border-color:var(--gold)}
 table{width:100%;border-collapse:collapse}td,th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}
 .kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)}
@@ -30,18 +31,18 @@ small{color:var(--muted)}a{color:var(--gold)}
 #tv{height:min(80vh,760px);min-height:560px;position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
 #signal{border:1px solid var(--gold);align-self:start}
 #signal .sig{font-size:22px}
-#signal .kv{border-bottom:1px solid #263142;padding:5px 0}
+#signal .kv{border-bottom:1px solid var(--line);padding:5px 0}
 #ladder{position:absolute;top:70px;right:64px;bottom:44px;width:0;border-left:2px dashed rgba(245,158,11,.55);z-index:4;pointer-events:none}
 .mark{position:absolute;right:6px;transform:translateY(-50%);white-space:nowrap;font-size:12px;font-weight:800;padding:2px 8px;border-radius:6px;background:rgba(11,15,20,.9)}
 .mark.tp{color:var(--green);border:1px solid var(--green)}.mark.sl{color:var(--red);border:1px solid var(--red)}
 .mark.entry{color:var(--gold);border:1px solid var(--gold)}.mark.now{color:#fff;border:1px solid #6b7280}
-#sessions{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#0f172a}
-.sess{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #1e293b;font-size:14px}
+#sessions{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card2)}
+.sess{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}
 .sess:last-child{border-bottom:none}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
-#tfcounter{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#0f172a}
+#tfcounter{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card2)}
 #tfcounter .big{font-size:26px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
-#tfbar{height:6px;background:#1f2937;border-radius:999px;overflow:hidden;margin:6px 0}
+#tfbar{height:6px;background:var(--btn);border-radius:999px;overflow:hidden;margin:6px 0}
 #tfbar i{display:block;height:100%;background:var(--gold);border-radius:999px}
 .chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin:2px 2px 0 0;font-size:12px;font-weight:700}
 @media(max-width:860px){.chartwrap{grid-template-columns:1fr}#tv{height:72vh;min-height:500px}#ladder{right:50px}.mark{font-size:10px;padding:1px 5px}}
@@ -52,7 +53,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 <div class="wrap">
 <header>
   <div class="logo">Market Monitor <span>Bots</span></div>
-  <div class="badge">● LIVE · Gold · US100 · paper trading</div>
+  <div style="display:flex;gap:8px;align-items:center"><div class="badge">● LIVE · Gold · US100 · paper trading</div><button id="themeBtn" onclick="toggleTheme()" title="Switch dark / light mode">☀️ Light</button></div>
 </header>
 
 <h1>One signal. Two markets.<br>Zero emotion.</h1>
@@ -99,6 +100,11 @@ const MARKETS=[
  {id:"us100",name:"US100",label:"Nasdaq 100",symbol:"FOREXCOM:NAS100",bot:"US100 Intelligence Bot",dec:0},
 ];
 let current="gold", DATA={};
+function curTheme(){return document.documentElement.dataset.theme||"dark";}
+function applyTheme(t){document.documentElement.dataset.theme=t;localStorage.setItem("mmb-theme",t);
+  const b=document.getElementById("themeBtn");if(b)b.textContent=t==="dark"?"☀️ Light":"🌙 Dark";}
+function toggleTheme(){applyTheme(curTheme()==="dark"?"light":"dark");chart();}
+applyTheme(localStorage.getItem("mmb-theme")||"dark");
 const fmt=(v,d=2)=>Number(v).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -272,7 +278,7 @@ function chart(){
   const div=document.createElement("div");div.id="tv_chart";div.style.height="100%";
   document.getElementById("tv").prepend(div);
   const s=document.createElement("script");s.src="https://s3.tradingview.com/tv.js";
-  s.onload=()=>new TradingView.widget({container_id:"tv_chart",symbol:m.symbol,interval:chartIv,theme:"dark",style:"1",locale:"en",width:"100%",height:"100%",allow_symbol_change:false,hide_side_toolbar:false,studies:["STD;EMA","STD;RSI"]});
+  s.onload=()=>new TradingView.widget({container_id:"tv_chart",symbol:m.symbol,interval:chartIv,theme:curTheme(),style:"1",locale:"en",width:"100%",height:"100%",allow_symbol_change:false,hide_side_toolbar:false,studies:["STD;EMA","STD;RSI"]});
   document.head.appendChild(s);
 }
 function selectMarket(id){current=id;render();chart();}
