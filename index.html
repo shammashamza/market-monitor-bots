@@ -469,11 +469,10 @@ function chart(){
   document.head.appendChild(s);
 }
 function selectMarket(id){current=id;render();chart();}
-async function manualRefresh(){
+function manualRefresh(){
   const b=document.getElementById("refreshBtn");
   if(b){b.disabled=true;b.textContent="⏳ Refreshing…";}
-  try{await refresh();chart();}
-  finally{if(b){b.disabled=false;b.textContent="🔄 Refresh";}}
+  location.reload();
 }
 async function refresh(){
   for(const m of MARKETS){try{DATA[m.id]=await fetchMarket(m);}catch(e){console.warn(m.id,e);}}
