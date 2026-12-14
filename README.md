@@ -1,6 +1,6 @@
 # Market Monitor Bots
 
-AI market monitor for **Gold (XAU/USD)**, **US100 (Nasdaq 100)** and the **S&P 500**.
+AI market monitor for **Gold (XAU/USD)** and **US100 (Nasdaq 100)**.
 
 - Live prices and technicals (15m / 1h / 4h EMA, RSI, MACD, ATR) via TradingView
 - One confidence score per market (-100..100); signals trigger at ±45

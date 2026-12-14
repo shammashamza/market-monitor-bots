@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Market Monitor Bots — Gold · US100 · S&P 500</title>
-<meta name="description" content="AI market monitor for Gold, US100 and S&P 500. Live signals, graded London/New York session setups, paper trading. No profit is guaranteed.">
+<title>Market Monitor Bots — Gold · US100</title>
+<meta name="description" content="AI market monitor for Gold and US100. Live signals, graded London/New York session setups, paper trading. No profit is guaranteed.">
 <style>
 :root{--bg:#0b0f14;--card:#111827;--line:#1f2937;--text:#e5e7eb;--muted:#9ca3af;--gold:#f59e0b;--green:#22c55e;--red:#ef4444}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-.wrap{max-width:1080px;margin:auto;padding:20px 16px 48px}
+.wrap{max-width:1280px;margin:auto;padding:20px 16px 48px}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .logo{font-weight:800;font-size:20px}.logo span{color:var(--gold)}
 .badge{border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--muted);font-size:12px}
@@ -26,7 +26,16 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px 4px;border-bottom:1p
 .kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)}
 .cta{background:var(--gold);color:#111;border:none;border-radius:12px;padding:12px 20px;font-weight:800}
 small{color:var(--muted)}a{color:var(--gold)}
-#tv{height:460px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+#tv{height:min(80vh,760px);min-height:540px;position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+#signal{position:absolute;top:12px;left:12px;z-index:5;background:rgba(11,15,20,.92);border:1px solid var(--gold);border-radius:14px;padding:14px 16px;max-width:340px;backdrop-filter:blur(4px)}
+#signal .sig{font-size:22px}
+#signal .kv{border-bottom:1px solid #263142;padding:5px 0}
+#ladder{position:absolute;top:70px;right:64px;bottom:44px;width:0;border-left:2px dashed rgba(245,158,11,.55);z-index:4;pointer-events:none}
+.mark{position:absolute;right:6px;transform:translateY(-50%);white-space:nowrap;font-size:12px;font-weight:800;padding:2px 8px;border-radius:6px;background:rgba(11,15,20,.9)}
+.mark.tp{color:var(--green);border:1px solid var(--green)}.mark.sl{color:var(--red);border:1px solid var(--red)}
+.mark.entry{color:var(--gold);border:1px solid var(--gold)}.mark.now{color:#fff;border:1px solid #6b7280}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin:2px 2px 0 0;font-size:12px;font-weight:700}
+@media(max-width:640px){#signal{max-width:78vw}#ladder{right:52px}#tv{min-height:600px}}
 footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid var(--line);padding-top:16px}
 </style>
 </head>
@@ -34,17 +43,17 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 <div class="wrap">
 <header>
   <div class="logo">Market Monitor <span>Bots</span></div>
-  <div class="badge">● LIVE · Gold · US100 · S&amp;P 500 · paper trading</div>
+  <div class="badge">● LIVE · Gold · US100 · paper trading</div>
 </header>
 
-<h1>One signal. Three markets.<br>Zero emotion.</h1>
-<p class="sub">An AI market monitor that watches Gold, US100 and the S&amp;P 500 around the clock, grades one quality setup per session (London &amp; New York), and only trades when the confidence filter passes. Every trade is planned with entry, stop-loss and take-profit before it opens.</p>
+<h1>One signal. Two markets.<br>Zero emotion.</h1>
+<p class="sub">An AI market monitor that watches Gold and US100 around the clock, grades one quality setup per session (London &amp; New York), and only trades when the confidence filter passes. Every trade is planned with entry, stop-loss and take-profit before it opens.</p>
 
 <div id="cards" class="grid"><div class="card">Loading live markets…</div></div>
 <p class="muted" id="updated"></p>
 
 <div class="tabs" id="tabs"></div>
-<div id="tv"></div>
+<div id="tv"><div id="tv_chart" style="height:100%"></div><div id="signal">Loading signal…</div><div id="ladder"></div></div>
 
 <div class="grid">
   <section class="card"><h2>AI Market Monitor</h2><div id="monitor">Loading…</div></section>
@@ -60,7 +69,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
   <section class="card"><h2>Pricing</h2>
     <div class="kv"><span>Paper / demo trial</span><b>Free</b></div>
     <div class="kv"><span>Monthly · 1 bot</span><b>$25</b></div>
-    <div class="kv"><span>All 3 bots · monthly</span><b>$49</b></div>
+    <div class="kv"><span>Both bots · monthly</span><b>$49</b></div>
     <p><button class="cta" onclick="alert('Demo checkout — payments are not connected yet. Start with the free paper trial.')">Start free paper trial</button></p>
     <small>Demo checkout placeholder. No payment is taken on this page.</small></section>
 </div>
@@ -71,7 +80,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 <b>3. Protect</b> — stop-loss 1.5×ATR, take-profit 2.5×ATR (1.67 reward:risk), position sized to risk 1% per trade, max 2 trades a day per market.</p></section>
 
 <footer>
-<b>Risk disclaimer:</b> Trading Gold, indices and CFDs carries a high risk of loss and you may lose part or all of your capital. No bot can guarantee profit; past or paper performance does not guarantee future results. This site is an educational market monitor with paper trading only — not financial advice, and it never asks for your broker password or API keys. Live prices: OANDA XAU/USD, US100 and S&amp;P 500 via TradingView.
+<b>Risk disclaimer:</b> Trading Gold, indices and CFDs carries a high risk of loss and you may lose part or all of your capital. No bot can guarantee profit; past or paper performance does not guarantee future results. This site is an educational market monitor with paper trading only — not financial advice, and it never asks for your broker password or API keys. Live prices: OANDA XAU/USD and US100 via TradingView.
 </footer>
 </div>
 
@@ -79,7 +88,6 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 const MARKETS=[
  {id:"gold",name:"Gold",label:"XAU/USD",symbol:"OANDA:XAUUSD",bot:"Gold Intelligence Bot",dec:2},
  {id:"us100",name:"US100",label:"Nasdaq 100",symbol:"FOREXCOM:NAS100",bot:"US100 Intelligence Bot",dec:0},
- {id:"spx",name:"S&P 500",label:"SPX",symbol:"SP:SPX",bot:"S&P 500 Intelligence Bot",dec:0},
 ];
 let current="gold", DATA={};
 const fmt=(v,d=2)=>Number(v).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -101,14 +109,48 @@ async function fetchMarket(m){
   return {...m,price,change:+d.change,high:+d.high,low:+d.low,reads,score,
           signal:score>=45?"BUY":score<=-45?"SELL":"WATCH"};
 }
-function setup(m,session){
-  const dir=m.score<0?"SHORT":"LONG", aligned=m.reads.filter(r=>(r.score<0)===(m.score<0)).length;
+function plan(m){
+  const dir=m.score<0?"SHORT":"LONG";
+  const aligned=m.reads.filter(r=>(r.score<0)===(m.score<0)).length;
   const grade=(Math.abs(m.score)>=65&&aligned===3)?"A":(Math.abs(m.score)>=55&&aligned>=2)?"B":"C";
   const atr=m.reads[1].atr, zone=(m.reads[1].e9+m.reads[1].e21)/2;
   const entry=dir==="SHORT"?Math.max(m.price,zone):Math.min(m.price,zone);
   const sl=dir==="SHORT"?entry+1.5*atr:entry-1.5*atr;
   const tp=dir==="SHORT"?entry-2.5*atr:entry+2.5*atr;
-  const size=100/Math.abs(entry-sl);
+  const riskDist=Math.abs(entry-sl), size=100/riskDist;
+  // Chart timeframe aligned to the signal: 4h = trend, 1h = setup, 15m = entry trigger
+  const tf=aligned===3?{iv:"15",label:"15m entry chart · 1h setup + 4h trend aligned"}
+        :aligned===2?{iv:"60",label:"1h setup chart · 4h trend filter"}
+        :{iv:"240",label:"4h trend chart · waiting for alignment"};
+  return {dir,aligned,grade,entry,sl,tp,size,riskDist,tpDist:Math.abs(tp-entry),tf,atr};
+}
+function renderSignal(m){
+  const pl=plan(m), live=pl.grade!=="C";
+  const cls=pl.dir==="LONG"?"buy":"sell";
+  document.getElementById("signal").innerHTML=`
+   <div class="sig ${live?cls:"watch"}">${live?(pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT")+" · Grade "+pl.grade:"⚪ WAIT · Grade C — no trade"}</div>
+   <div class="muted">${m.name} · confidence ${m.score>0?"+":""}${m.score}/100 · ${pl.aligned}/3 timeframes aligned</div>
+   <div>${m.reads.map(r=>`<span class="chip" style="color:${r.score>0?"var(--green)":r.score<0?"var(--red)":"var(--muted)"}">${r.label} ${r.score>0?"▲ LONG":r.score<0?"▼ SHORT":"—"} ${r.score>0?"+":""}${r.score}</span>`).join("")}</div>
+   <div class="kv"><span>🎯 Entry ${live?"(pullback zone)":"(watch zone)"}</span><b>${fmt(pl.entry,m.dec)}</b></div>
+   <div class="kv"><span>🛑 Stop-loss (1.5×ATR)</span><b style="color:var(--red)">${fmt(pl.sl,m.dec)}</b></div>
+   <div class="kv"><span>✅ Take-profit (2.5×ATR)</span><b style="color:var(--green)">${fmt(pl.tp,m.dec)}</b></div>
+   <div class="kv"><span>Reward : risk</span><b>1.67 : 1</b></div>
+   <div class="kv"><span>Risk per trade</span><b>1% = $100</b></div>
+   <div class="kv"><span>Position size</span><b>${pl.size.toFixed(3)} units</b></div>
+   <div class="kv"><span>SL / TP distance</span><b>${fmt(pl.riskDist,m.dec)} / ${fmt(pl.tpDist,m.dec)} pts</b></div>
+   <p class="muted" style="margin:8px 0 0">📐 ${pl.tf.label}<br>Move SL to breakeven at +1R (${fmt(pl.dir==="LONG"?pl.entry+pl.riskDist:pl.entry-pl.riskDist,m.dec)}). Max 2 trades/day · max daily loss 2%. ${live?"Invalidated beyond stop-loss.":"Levels activate only when grade improves to B or A."}</p>`;
+  // Price ladder beside the chart: TP / Entry / Now / SL on one scale
+  const hi=Math.max(pl.tp,pl.sl,m.price), lo=Math.min(pl.tp,pl.sl,m.price), span=(hi-lo)||1;
+  const pos=v=>((hi-v)/span*100).toFixed(1);
+  document.getElementById("ladder").innerHTML=`
+   <span class="mark tp" style="top:${pos(pl.tp)}%">TP ${fmt(pl.tp,m.dec)}</span>
+   <span class="mark entry" style="top:${pos(pl.entry)}%">ENTRY ${fmt(pl.entry,m.dec)}</span>
+   <span class="mark now" style="top:${pos(m.price)}%">NOW ${fmt(m.price,m.dec)}</span>
+   <span class="mark sl" style="top:${pos(pl.sl)}%">SL ${fmt(pl.sl,m.dec)}</span>`;
+  return pl;
+}
+function setup(m,session){
+  const {dir,aligned,grade,entry,sl,tp,size}=plan(m);
   if(grade==="C")return `<div class="kv"><span><b>${session}</b></span><span class="watch">Grade C — no quality trade</span></div>
     <p class="muted">Confidence ${m.score>0?"+":""}${m.score}/100, ${aligned}/3 timeframes aligned. Waiting is the trade.</p>`;
   return `<div class="kv"><span><b>${session}</b></span><span class="${dir==="LONG"?"buy":"sell"}">Grade ${grade} ${dir}</span></div>
@@ -138,6 +180,8 @@ function render(){
     <table><tr><th>TF</th><th>Trend</th><th>RSI</th><th>Score</th></tr>
     ${m.reads.map(r=>`<tr><td>${r.label}</td><td>${r.e9>r.e21?"▲ Uptrend":"▼ Downtrend"}</td><td>${r.rsi.toFixed(0)}</td><td>${r.score>0?"+":""}${r.score}</td></tr>`).join("")}</table>`;
   document.getElementById("setups").innerHTML=setup(m,"🇬🇧 London session")+setup(m,"🇺🇸 New York session");
+  const pl=renderSignal(m);
+  if(pl.tf.iv!==chartIv){chartIv=pl.tf.iv;chart();}
   document.getElementById("bots").innerHTML=MARKETS.map(x=>{const d=DATA[x.id];return `
    <div class="card"><h3>${x.bot}</h3><p class="muted">${x.name} (${x.label}) · 1% risk/trade · SL 1.5×ATR · TP 2.5×ATR · max 2 trades/day</p>
    <div class="sig ${d?d.signal.toLowerCase():"watch"}">${d?d.signal+" "+(d.score>0?"+":"")+d.score:"—"}</div></div>`}).join("");
@@ -146,11 +190,14 @@ function render(){
     `<div class="kv"><span>Paper balance</span><b>$${fmt(paper.balance)}</b></div><p class="muted">${paper.note}</p>`;
   document.getElementById("updated").textContent="Updated "+new Date().toLocaleTimeString()+" · refreshes every 60 seconds";
 }
+let chartIv="60";
 function chart(){
   const m=MARKETS.find(x=>x.id===current);
-  document.getElementById("tv").innerHTML='<div id="tv_chart" style="height:100%"></div>';
+  const old=document.getElementById("tv_chart"); if(old)old.remove();
+  const div=document.createElement("div");div.id="tv_chart";div.style.height="100%";
+  document.getElementById("tv").prepend(div);
   const s=document.createElement("script");s.src="https://s3.tradingview.com/tv.js";
-  s.onload=()=>new TradingView.widget({container_id:"tv_chart",symbol:m.symbol,interval:"60",theme:"dark",style:"1",locale:"en",width:"100%",height:"100%",allow_symbol_change:false,studies:["STD;EMA","STD;RSI"]});
+  s.onload=()=>new TradingView.widget({container_id:"tv_chart",symbol:m.symbol,interval:chartIv,theme:"dark",style:"1",locale:"en",width:"100%",height:"100%",allow_symbol_change:false,hide_side_toolbar:false,studies:["STD;EMA","STD;RSI"]});
   document.head.appendChild(s);
 }
 function selectMarket(id){current=id;render();chart();}
