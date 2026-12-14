@@ -2,7 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Market Monitor">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <title>Market Monitor Bots — Gold · US100</title>
 <meta name="description" content="AI market monitor for Gold and US100. Live signals, graded London/New York session setups, paper trading. No profit is guaranteed.">
 <style>
@@ -65,7 +73,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 <div class="wrap">
 <header>
   <div class="logo">Market Monitor <span>Bots</span></div>
-  <div style="display:flex;gap:8px;align-items:center"><div class="badge">● LIVE · Gold · US100 · paper trading</div><button id="soundBtn" onclick="toggleSound()" title="Alert sound on/off">🔊 Sound</button><button id="themeBtn" onclick="toggleTheme()" title="Switch dark / light mode">☀️ Light</button></div>
+  <div style="display:flex;gap:8px;align-items:center"><div class="badge">● LIVE · Gold · US100 · paper trading</div><button id="refreshBtn" onclick="manualRefresh()" title="Refresh now">🔄 Refresh</button><button id="soundBtn" onclick="toggleSound()" title="Alert sound on/off">🔊 Sound</button><button id="themeBtn" onclick="toggleTheme()" title="Switch dark / light mode">☀️ Light</button></div>
 </header>
 
 <h1>One signal. Two markets.<br>Zero emotion.</h1>
@@ -102,7 +110,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 
 <section class="card"><h2>How it works</h2>
 <p><b>1. Scan</b> — price action, trend and volatility on 15m / 1h / 4h, around the clock.<br>
-<b>2. Decide</b> — enters only when the confidence score clears ±45 and the setup grades A or B. No signal, no trade.<br>
+<b>2. Decide</b> — enters only when the confidence score clears ±45 and the setup grades A or A+. No signal, no trade.<br>
 <b>3. Protect</b> — stop-loss 1.5×ATR, take-profit 2.5×ATR (1.67 reward:risk), position sized to risk 1% per trade, max 2 trades a day per market.</p></section>
 
 <footer>
@@ -459,6 +467,12 @@ function chart(){
   document.head.appendChild(s);
 }
 function selectMarket(id){current=id;render();chart();}
+async function manualRefresh(){
+  const b=document.getElementById("refreshBtn");
+  if(b){b.disabled=true;b.textContent="⏳ Refreshing…";}
+  try{await refresh();chart();}
+  finally{if(b){b.disabled=false;b.textContent="🔄 Refresh";}}
+}
 async function refresh(){
   for(const m of MARKETS){try{DATA[m.id]=await fetchMarket(m);}catch(e){console.warn(m.id,e);}}
   render();updateTrades();checkAPlus();renderResults();
