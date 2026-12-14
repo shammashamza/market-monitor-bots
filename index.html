@@ -26,8 +26,9 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px 4px;border-bottom:1p
 .kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)}
 .cta{background:var(--gold);color:#111;border:none;border-radius:12px;padding:12px 20px;font-weight:800}
 small{color:var(--muted)}a{color:var(--gold)}
-#tv{height:min(80vh,760px);min-height:540px;position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
-#signal{position:absolute;top:12px;left:12px;z-index:5;background:rgba(11,15,20,.92);border:1px solid var(--gold);border-radius:14px;padding:14px 16px;max-width:340px;backdrop-filter:blur(4px)}
+.chartwrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:stretch}
+#tv{height:min(80vh,760px);min-height:560px;position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+#signal{border:1px solid var(--gold);align-self:start}
 #signal .sig{font-size:22px}
 #signal .kv{border-bottom:1px solid #263142;padding:5px 0}
 #ladder{position:absolute;top:70px;right:64px;bottom:44px;width:0;border-left:2px dashed rgba(245,158,11,.55);z-index:4;pointer-events:none}
@@ -35,7 +36,7 @@ small{color:var(--muted)}a{color:var(--gold)}
 .mark.tp{color:var(--green);border:1px solid var(--green)}.mark.sl{color:var(--red);border:1px solid var(--red)}
 .mark.entry{color:var(--gold);border:1px solid var(--gold)}.mark.now{color:#fff;border:1px solid #6b7280}
 .chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin:2px 2px 0 0;font-size:12px;font-weight:700}
-@media(max-width:640px){#signal{max-width:78vw}#ladder{right:52px}#tv{min-height:600px}}
+@media(max-width:860px){.chartwrap{grid-template-columns:1fr}#tv{height:72vh;min-height:500px}#ladder{right:50px}.mark{font-size:10px;padding:1px 5px}}
 footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid var(--line);padding-top:16px}
 </style>
 </head>
@@ -53,7 +54,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 <p class="muted" id="updated"></p>
 
 <div class="tabs" id="tabs"></div>
-<div id="tv"><div id="tv_chart" style="height:100%"></div><div id="signal">Loading signal…</div><div id="ladder"></div></div>
+<div class="chartwrap"><div id="tv"><div id="tv_chart" style="height:100%"></div><div id="ladder"></div></div><aside id="signal" class="card">Loading signal…</aside></div>
 
 <div class="grid">
   <section class="card"><h2>AI Market Monitor</h2><div id="monitor">Loading…</div></section>
