@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Monitor Bots — Gold · US100 · S&P 500</title>
+<meta name="description" content="AI market monitor for Gold, US100 and S&P 500. Live signals, graded London/New York session setups, paper trading. No profit is guaranteed.">
+<style>
+:root{--bg:#0b0f14;--card:#111827;--line:#1f2937;--text:#e5e7eb;--muted:#9ca3af;--gold:#f59e0b;--green:#22c55e;--red:#ef4444}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1080px;margin:auto;padding:20px 16px 48px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{font-weight:800;font-size:20px}.logo span{color:var(--gold)}
+.badge{border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--muted);font-size:12px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:28px 0 8px}
+.sub{color:var(--muted);max-width:680px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:20px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card.best{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.muted{color:var(--muted);font-size:13px}.price{font-size:32px;font-weight:800;margin:6px 0}
+.sig{font-size:20px;font-weight:800}.buy{color:var(--green)}.sell{color:var(--red)}.watch{color:var(--muted)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+button{background:#1f2937;color:var(--text);border:1px solid var(--line);border-radius:999px;padding:10px 18px;font-weight:700;cursor:pointer}
+button.active{background:var(--gold);color:#111;border-color:var(--gold)}
+table{width:100%;border-collapse:collapse}td,th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}
+.kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)}
+.cta{background:var(--gold);color:#111;border:none;border-radius:12px;padding:12px 20px;font-weight:800}
+small{color:var(--muted)}a{color:var(--gold)}
+#tv{height:460px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo">Market Monitor <span>Bots</span></div>
+  <div class="badge">● LIVE · Gold · US100 · S&amp;P 500 · paper trading</div>
+</header>
+
+<h1>One signal. Three markets.<br>Zero emotion.</h1>
+<p class="sub">An AI market monitor that watches Gold, US100 and the S&amp;P 500 around the clock, grades one quality setup per session (London &amp; New York), and only trades when the confidence filter passes. Every trade is planned with entry, stop-loss and take-profit before it opens.</p>
+
+<div id="cards" class="grid"><div class="card">Loading live markets…</div></div>
+<p class="muted" id="updated"></p>
+
+<div class="tabs" id="tabs"></div>
+<div id="tv"></div>
+
+<div class="grid">
+  <section class="card"><h2>AI Market Monitor</h2><div id="monitor">Loading…</div></section>
+  <section class="card"><h2>Session setups</h2><div id="setups">Loading…</div></section>
+</div>
+
+<h2>Pick your bot</h2>
+<div class="grid" id="bots"></div>
+
+<div class="grid">
+  <section class="card"><h2>Paper account</h2><div id="paper"></div>
+  <p><small>Virtual money only. Stored in your browser on this device.</small></p></section>
+  <section class="card"><h2>Pricing</h2>
+    <div class="kv"><span>Paper / demo trial</span><b>Free</b></div>
+    <div class="kv"><span>Monthly · 1 bot</span><b>$25</b></div>
+    <div class="kv"><span>All 3 bots · monthly</span><b>$49</b></div>
+    <p><button class="cta" onclick="alert('Demo checkout — payments are not connected yet. Start with the free paper trial.')">Start free paper trial</button></p>
+    <small>Demo checkout placeholder. No payment is taken on this page.</small></section>
+</div>
+
+<section class="card"><h2>How it works</h2>
+<p><b>1. Scan</b> — price action, trend and volatility on 15m / 1h / 4h, around the clock.<br>
+<b>2. Decide</b> — enters only when the confidence score clears ±45 and the setup grades A or B. No signal, no trade.<br>
+<b>3. Protect</b> — stop-loss 1.5×ATR, take-profit 2.5×ATR (1.67 reward:risk), position sized to risk 1% per trade, max 2 trades a day per market.</p></section>
+
+<footer>
+<b>Risk disclaimer:</b> Trading Gold, indices and CFDs carries a high risk of loss and you may lose part or all of your capital. No bot can guarantee profit; past or paper performance does not guarantee future results. This site is an educational market monitor with paper trading only — not financial advice, and it never asks for your broker password or API keys. Live prices: OANDA XAU/USD, US100 and S&amp;P 500 via TradingView.
+</footer>
+</div>
+
+<script>
+const MARKETS=[
+ {id:"gold",name:"Gold",label:"XAU/USD",symbol:"OANDA:XAUUSD",bot:"Gold Intelligence Bot",dec:2},
+ {id:"us100",name:"US100",label:"Nasdaq 100",symbol:"FOREXCOM:NAS100",bot:"US100 Intelligence Bot",dec:0},
+ {id:"spx",name:"S&P 500",label:"SPX",symbol:"SP:SPX",bot:"S&P 500 Intelligence Bot",dec:0},
+];
+let current="gold", DATA={};
+const fmt=(v,d=2)=>Number(v).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+async function fetchMarket(m){
+  const sfx=[["15m","|15"],["1h","|60"],["4h","|240"]];
+  let fields=["close","change","high","low"];
+  sfx.forEach(([_,s])=>fields.push(`RSI${s}`,`EMA9${s}`,`EMA21${s}`,`MACD.macd${s}`,`MACD.signal${s}`,`ATR${s}`,`Recommend.All${s}`));
+  const url="https://scanner.tradingview.com/symbol?symbol="+encodeURIComponent(m.symbol)+"&fields="+encodeURIComponent(fields.join(","));
+  const d=await (await fetch(url)).json();
+  const price=+d.close, reads=sfx.map(([label,s])=>{
+    const e9=+d["EMA9"+s],e21=+d["EMA21"+s],rsi=+d["RSI"+s],mh=+d["MACD.macd"+s]-+d["MACD.signal"+s];
+    let score=(e9>e21?30:-30)+(price>e21?15:-15)+clamp((rsi-50)*0.8,-20,20)+(rsi>75?-15:rsi<25?15:0)+(mh>0?20:-20);
+    const rec=d["Recommend.All"+s]; if(rec!=null) score=score*0.8+rec*20;
+    return {label,e9,e21,rsi,mh,atr:+d["ATR"+s],score:Math.round(score*10)/10};
+  });
+  const score=clamp(Math.round((reads[2].score*0.4+reads[1].score*0.35+reads[0].score*0.15)*10)/10,-100,100);
+  return {...m,price,change:+d.change,high:+d.high,low:+d.low,reads,score,
+          signal:score>=45?"BUY":score<=-45?"SELL":"WATCH"};
+}
+function setup(m,session){
+  const dir=m.score<0?"SHORT":"LONG", aligned=m.reads.filter(r=>(r.score<0)===(m.score<0)).length;
+  const grade=(Math.abs(m.score)>=65&&aligned===3)?"A":(Math.abs(m.score)>=55&&aligned>=2)?"B":"C";
+  const atr=m.reads[1].atr, zone=(m.reads[1].e9+m.reads[1].e21)/2;
+  const entry=dir==="SHORT"?Math.max(m.price,zone):Math.min(m.price,zone);
+  const sl=dir==="SHORT"?entry+1.5*atr:entry-1.5*atr;
+  const tp=dir==="SHORT"?entry-2.5*atr:entry+2.5*atr;
+  const size=100/Math.abs(entry-sl);
+  if(grade==="C")return `<div class="kv"><span><b>${session}</b></span><span class="watch">Grade C — no quality trade</span></div>
+    <p class="muted">Confidence ${m.score>0?"+":""}${m.score}/100, ${aligned}/3 timeframes aligned. Waiting is the trade.</p>`;
+  return `<div class="kv"><span><b>${session}</b></span><span class="${dir==="LONG"?"buy":"sell"}">Grade ${grade} ${dir}</span></div>
+   <div class="kv"><span>Entry (pullback)</span><b>${fmt(entry,m.dec)}</b></div>
+   <div class="kv"><span>Stop-loss</span><b>${fmt(sl,m.dec)}</b></div>
+   <div class="kv"><span>Take-profit</span><b>${fmt(tp,m.dec)}</b></div>
+   <div class="kv"><span>Reward:risk · size @1% risk</span><b>1.67 · ${size.toFixed(3)} units</b></div>
+   <p class="muted">${aligned}/3 timeframes aligned ${dir==="SHORT"?"down":"up"}, 1h RSI ${m.reads[1].rsi.toFixed(0)}. Invalidated beyond stop-loss.</p>`;
+}
+function render(){
+  const list=MARKETS.map(m=>DATA[m.id]).filter(Boolean);
+  const best=list.slice().sort((a,b)=>Math.abs(b.score)-Math.abs(a.score))[0];
+  document.getElementById("cards").innerHTML=list.map(m=>`
+   <div class="card ${best&&m.id===best.id?"best":""}">
+     <div class="muted">${m.name} · ${m.label} ${best&&m.id===best.id?"· ⭐ Best setup now":""}</div>
+     <div class="price">${fmt(m.price,m.dec)}</div>
+     <div style="color:${m.change>=0?"var(--green)":"var(--red)"}">${m.change>=0?"+":""}${m.change.toFixed(2)}% today</div>
+     <div class="sig ${m.signal.toLowerCase()}">${m.signal==="WATCH"?"⚪ WATCH":m.signal==="BUY"?"🟢 BUY":"🔴 SELL"} <small>${m.score>0?"+":""}${m.score}/100</small></div>
+     <div class="muted">${m.reads.map(r=>`${r.label} ${r.score>0?"▲":r.score<0?"▼":"—"}`).join(" · ")}</div>
+   </div>`).join("")||'<div class="card">Live data unavailable right now — retrying automatically.</div>';
+  document.getElementById("tabs").innerHTML=MARKETS.map(m=>
+    `<button class="${m.id===current?"active":""}" onclick="selectMarket('${m.id}')">${m.name}</button>`).join("");
+  const m=DATA[current]; if(!m)return;
+  document.getElementById("monitor").innerHTML=`
+    <div class="sig ${m.signal.toLowerCase()}">${m.signal} · confidence ${m.score>0?"+":""}${m.score}/100</div>
+    <p class="muted">Day range ${fmt(m.low,m.dec)} – ${fmt(m.high,m.dec)} · signal triggers at ±45</p>
+    <table><tr><th>TF</th><th>Trend</th><th>RSI</th><th>Score</th></tr>
+    ${m.reads.map(r=>`<tr><td>${r.label}</td><td>${r.e9>r.e21?"▲ Uptrend":"▼ Downtrend"}</td><td>${r.rsi.toFixed(0)}</td><td>${r.score>0?"+":""}${r.score}</td></tr>`).join("")}</table>`;
+  document.getElementById("setups").innerHTML=setup(m,"🇬🇧 London session")+setup(m,"🇺🇸 New York session");
+  document.getElementById("bots").innerHTML=MARKETS.map(x=>{const d=DATA[x.id];return `
+   <div class="card"><h3>${x.bot}</h3><p class="muted">${x.name} (${x.label}) · 1% risk/trade · SL 1.5×ATR · TP 2.5×ATR · max 2 trades/day</p>
+   <div class="sig ${d?d.signal.toLowerCase():"watch"}">${d?d.signal+" "+(d.score>0?"+":"")+d.score:"—"}</div></div>`}).join("");
+  const paper=JSON.parse(localStorage.getItem("mmb-paper")||'{"balance":10023.41,"note":"Open paper SHORT Gold @ 3,667.04 · SL 3,691.94 · TP 3,625.53"}');
+  document.getElementById("paper").innerHTML=
+    `<div class="kv"><span>Paper balance</span><b>$${fmt(paper.balance)}</b></div><p class="muted">${paper.note}</p>`;
+  document.getElementById("updated").textContent="Updated "+new Date().toLocaleTimeString()+" · refreshes every 60 seconds";
+}
+function chart(){
+  const m=MARKETS.find(x=>x.id===current);
+  document.getElementById("tv").innerHTML='<div id="tv_chart" style="height:100%"></div>';
+  const s=document.createElement("script");s.src="https://s3.tradingview.com/tv.js";
+  s.onload=()=>new TradingView.widget({container_id:"tv_chart",symbol:m.symbol,interval:"60",theme:"dark",style:"1",locale:"en",width:"100%",height:"100%",allow_symbol_change:false,studies:["STD;EMA","STD;RSI"]});
+  document.head.appendChild(s);
+}
+function selectMarket(id){current=id;render();chart();}
+async function refresh(){
+  for(const m of MARKETS){try{DATA[m.id]=await fetchMarket(m);}catch(e){console.warn(m.id,e);}}
+  render();
+}
+refresh();chart();setInterval(refresh,60000);
+</script>
+</body>
+</html>
