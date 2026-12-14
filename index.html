@@ -50,6 +50,14 @@ small{color:var(--muted)}a{color:var(--gold)}
 #aplus .box{background:var(--card);color:var(--text);border:2px solid var(--gold);border-radius:20px;padding:24px;max-width:420px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5);animation:pop .25s ease}
 @keyframes pop{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
 #aplus .big{font-size:30px;font-weight:900}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px}
+.cal div{border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center;font-size:12px;min-height:52px}
+.cal .win{background:rgba(34,197,94,.18);border-color:var(--green)}
+.cal .loss{background:rgba(239,68,68,.18);border-color:var(--red)}
+.cal .be{background:rgba(245,158,11,.18);border-color:var(--gold)}
+.cal .today{outline:2px solid var(--gold)}
+.pbar{height:8px;background:var(--btn);border-radius:999px;overflow:hidden;margin:6px 0}
+.pbar i{display:block;height:100%}
 footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid var(--line);padding-top:16px}
 </style>
 </head>
@@ -73,6 +81,10 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
   <section class="card"><h2>AI Market Monitor</h2><div id="monitor">Loading…</div></section>
   <section class="card"><h2>Session setups</h2><div id="setups">Loading…</div></section>
 </div>
+
+<section class="card" style="margin:14px 0"><h2>Trade status &amp; results</h2>
+<div class="tabs" id="periodTabs"></div>
+<div id="results">Loading…</div></section>
 
 <h2>Pick your bot</h2>
 <div class="grid" id="bots"></div>
@@ -264,6 +276,108 @@ function tickCounter(){
    <div class="muted">15m ${fmtLeft(tfLeft(900))} · 1h ${fmtLeft(tfLeft(3600))} · 4h ${fmtLeft(tfLeft(14400))} — signal re-checks at candle close</div>`;
 }
 setInterval(()=>{tickCounter();tickSessions();},1000);
+// ---- Paper trade lifecycle: pending -> running -> 1:1 breakeven -> TP/SL result ----
+let period="day";
+function loadTrades(){try{return JSON.parse(localStorage.getItem("mmb-trades")||"null")}catch(e){return null}}
+function saveTrades(t){localStorage.setItem("mmb-trades",JSON.stringify(t));}
+function getTrades(){let t=loadTrades();
+  if(!t){t=[{id:"seed1",market:"gold",dir:"SHORT",grade:"A",entry:3667.04,sl:3691.94,tp:3625.53,size:4.025,
+    openedAt:Date.now()-864e5,activatedAt:Date.now()-864e5,status:"running",be:false}];saveTrades(t);}
+  return t;}
+function tradeR(tr,price){const risk=Math.abs(tr.entry-tr.sl);
+  return (tr.dir==="LONG"?price-tr.entry:tr.entry-price)/risk;}
+function updateTrades(){
+  if(!isOpenAt(new Date()))return;
+  let trades=getTrades(),changed=false;
+  for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;const pl=plan(d);
+    let open=trades.find(t=>t.market===m.id&&(t.status==="pending"||t.status==="running"));
+    if(!open&&(pl.grade==="A"||pl.grade==="A+")){
+      trades.push({id:"t"+Date.now()+m.id,market:m.id,dir:pl.dir,grade:pl.grade,entry:pl.entry,
+        sl:pl.sl,tp:pl.tp,size:pl.size,openedAt:Date.now(),status:"pending",be:false});
+      changed=true;open=trades[trades.length-1];}
+    if(!open)continue;
+    const price=d.price;
+    if(open.status==="pending"){
+      const hit=open.dir==="LONG"?price<=open.entry:price>=open.entry;
+      if(hit){open.status="running";open.activatedAt=Date.now();changed=true;
+        showPopup("▶️ TRADE RUNNING",d,open,"Entry reached — trade is live.");}}
+    if(open.status==="running"){
+      const r=tradeR(open,price);
+      if(r>=1&&!open.be){open.be=true;changed=true;
+        showPopup("🛡️ 1:1 REACHED — MOVE TO BREAKEVEN",d,open,
+          "Price reached +1R. Move stop-loss to entry "+fmt(open.entry,d.dec)+" — trade is now risk-free.");}
+      const tpHit=open.dir==="LONG"?price>=open.tp:price<=open.tp;
+      const slHit=open.dir==="LONG"?price<=open.sl:price>=open.sl;
+      const beHit=open.be&&(open.dir==="LONG"?price<=open.entry:price>=open.entry);
+      if(tpHit||slHit||beHit){
+        open.status=tpHit?"win":beHit&&!slHit?"be":"loss";
+        open.closedAt=Date.now();open.closePrice=price;
+        open.resultR=open.status==="win"?1.67:open.status==="be"?0:-1;changed=true;
+        showPopup(open.status==="win"?"✅ TRADE WIN +1.67R":open.status==="be"?"🟡 BREAKEVEN 0R":"❌ TRADE LOSS -1R",
+          d,open,"Closed at "+fmt(price,d.dec)+". Result saved to your calendar.");}
+    }}
+  if(changed)saveTrades(trades);
+}
+function showPopup(title,m,tr,note){
+  document.getElementById("aplusBox").innerHTML=`
+   <div class="big">${title}</div>
+   <div class="sig ${tr.dir==="LONG"?"buy":"sell"}" style="font-size:22px">${m.name} ${tr.dir} · Grade ${tr.grade}</div>
+   <div class="kv"><span>🎯 Entry</span><b>${fmt(tr.entry,m.dec)}</b></div>
+   <div class="kv"><span>🛑 Stop-loss</span><b style="color:var(--red)">${fmt(tr.sl,m.dec)}</b></div>
+   <div class="kv"><span>✅ Take-profit</span><b style="color:var(--green)">${fmt(tr.tp,m.dec)}</b></div>
+   <p class="muted">${note}</p>
+   <p><button class="cta" style="width:100%" onclick="closeAPlus('${m.id}')">View chart</button></p>`;
+  document.getElementById("aplus").style.display="flex";
+  playAlertSound();
+}
+function periodStart(p){const d=new Date();d.setHours(0,0,0,0);
+  if(p==="week"){const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);}
+  if(p==="month")d.setDate(1);
+  return d.getTime();}
+function renderResults(){
+  const el=document.getElementById("results");if(!el)return;
+  document.getElementById("periodTabs").innerHTML=
+    ["day","week","month"].map(x=>`<button class="${period===x?"active":""}" onclick="period='${x}';renderResults()">${x[0].toUpperCase()+x.slice(1)}</button>`).join("");
+  const trades=getTrades(),start=periodStart(period);
+  const closed=trades.filter(t=>t.closedAt&&t.closedAt>=start);
+  const wins=closed.filter(t=>t.status==="win").length,
+        losses=closed.filter(t=>t.status==="loss").length,
+        bes=closed.filter(t=>t.status==="be").length;
+  const decided=wins+losses, pct=decided?Math.round(wins/decided*100):0;
+  const netR=closed.reduce((a,t)=>a+(t.resultR||0),0);
+  const running=trades.filter(t=>t.status==="running"||t.status==="pending");
+  let html=`<div class="grid" style="margin:10px 0">
+    <div class="card"><div class="muted">✅ Wins</div><div class="price" style="color:var(--green)">${wins}</div></div>
+    <div class="card"><div class="muted">❌ Losses</div><div class="price" style="color:var(--red)">${losses}</div></div>
+    <div class="card"><div class="muted">🟡 Breakeven</div><div class="price" style="color:var(--gold)">${bes}</div></div>
+    <div class="card"><div class="muted">Win rate</div><div class="price">${decided?pct+"%":"—"}</div>
+      <div class="muted">Net ${netR>=0?"+":""}${netR.toFixed(2)}R · $${(netR*100).toFixed(0)} paper</div></div></div>`;
+  html+=running.length?running.map(t=>{const d=DATA[t.market];
+    const r=d&&t.status==="running"?tradeR(t,d.price):0;
+    const pctBar=Math.max(0,Math.min(100,(r+1)/2.67*100));
+    return `<div class="kv"><span>${t.status==="running"?"▶️ RUNNING":"⏳ PENDING"} · ${t.market.toUpperCase()} ${t.dir} · Grade ${t.grade}${t.be?" · 🛡️ breakeven set":""}</span>
+     <b>${t.status==="running"?(r>=0?"+":"")+r.toFixed(2)+"R":"entry "+fmt(t.entry,d?d.dec:2)}</b></div>
+     <div class="pbar"><i style="width:${pctBar}%;background:${r>=0?"var(--green)":"var(--red)"}"></i></div>
+     <div class="muted">Entry ${fmt(t.entry,d?d.dec:2)} · SL ${fmt(t.sl,d?d.dec:2)} · TP ${fmt(t.tp,d?d.dec:2)} · 1:1 at ${fmt(t.dir==="LONG"?t.entry+Math.abs(t.entry-t.sl):t.entry-Math.abs(t.entry-t.sl),d?d.dec:2)}</div>`}).join("")
+    :'<p class="muted">No running or pending trades. A Grade A/A+ setup opens one automatically.</p>';
+  // calendar: month grid or week strip
+  const days=period==="month"?new Date(new Date().getFullYear(),new Date().getMonth()+1,0).getDate():period==="week"?7:1;
+  if(days>1){html+='<div class="cal">'+["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="muted" style="min-height:auto">${d}</div>`).join("");
+    const first=new Date(start);let offset=period==="month"?(first.getDay()+6)%7:0;
+    for(let i=0;i<offset;i++)html+="<div></div>";
+    for(let i=0;i<days;i++){const dayStart=start+i*864e5,dayEnd=dayStart+864e5;
+      const dc=trades.filter(t=>t.closedAt>=dayStart&&t.closedAt<dayEnd);
+      const w=dc.filter(t=>t.status==="win").length,l=dc.filter(t=>t.status==="loss").length,b=dc.filter(t=>t.status==="be").length;
+      const cls=w&&!l?"win":l&&!w?"loss":dc.length?"be":"";
+      const isToday=new Date(dayStart).toDateString()===new Date().toDateString();
+      html+=`<div class="${cls} ${isToday?"today":""}"><b>${new Date(dayStart).getDate()}</b><br>${dc.length?`✅${w} ❌${l}${b?" 🟡"+b:""}`:"·"}</div>`;}
+    html+="</div>";}
+  html+=closed.length?closed.slice().reverse().map(t=>{const d=DATA[t.market];
+    return `<div class="kv"><span>${t.status==="win"?"✅ WIN":t.status==="be"?"🟡 BE":"❌ LOSS"} · ${t.market.toUpperCase()} ${t.dir} · ${new Date(t.closedAt).toLocaleString([],{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hour12:false})}</span>
+    <b>${t.resultR>=0?"+":""}${t.resultR.toFixed(2)}R</b></div>`}).join("")
+    :'<p class="muted">No closed trades in this period yet.</p>';
+  el.innerHTML=html;
+}
 function checkAPlus(){
   for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;const pl=plan(d);
     if((pl.grade!=="A+"&&pl.grade!=="A")||!isOpenAt(new Date()))continue;
@@ -347,7 +461,7 @@ function chart(){
 function selectMarket(id){current=id;render();chart();}
 async function refresh(){
   for(const m of MARKETS){try{DATA[m.id]=await fetchMarket(m);}catch(e){console.warn(m.id,e);}}
-  render();checkAPlus();
+  render();updateTrades();checkAPlus();renderResults();
 }
 refresh();chart();setInterval(refresh,60000);
 if(new URLSearchParams(location.search).get("test")==="aplus")
