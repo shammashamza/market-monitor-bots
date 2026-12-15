@@ -89,9 +89,9 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
   <section class="card"><h2>AI Market Monitor</h2><div id="monitor">Loading…</div></section>
   <section class="card"><h2>Session setups</h2><div id="setups">Loading…</div></section>
 </div>
-<section class="card" style="margin:14px 0"><h2>🗞️ High-impact news events</h2>
+<section class="card" style="margin:14px 0"><h2>🗞️ News events — 🔴 high &amp; 🟠 medium impact</h2>
 <div id="newsEvents">Loading economic calendar…</div>
-<p class="muted">USD high-impact events move Gold &amp; US100 most. A pop-up with sound &amp; vibration fires 30 minutes before each one while the app is open. Avoid opening new trades right before these releases.</p>
+<p class="muted">Only 🔴 red-folder (high) and 🟠 orange-folder (medium) USD events are shown. A pop-up with sound &amp; vibration fires 30 minutes before each 🔴 red-folder release while the app is open. Avoid opening new trades right before these releases.</p>
 <div id="tvCalendar"></div></section>
 
 <section class="card" style="margin:14px 0"><h2>Trade status &amp; results</h2>
@@ -497,7 +497,7 @@ async function loadNews(){
   const el=document.getElementById("newsEvents");
   if(!Array.isArray(data)){if(el)el.innerHTML='<p class="muted">Calendar feed unavailable right now — see the TradingView calendar below.</p>';return;}
   const now=Date.now();
-  NEWS=data.filter(e=>e.impact==="High"&&e.country==="USD"&&new Date(e.date).getTime()>now-3600e3)
+  NEWS=data.filter(e=>(e.impact==="High"||e.impact==="Medium")&&e.country==="USD"&&new Date(e.date).getTime()>now-3600e3)
            .sort((a,b)=>new Date(a.date)-new Date(b.date));
   renderNews();checkNewsPopup();
 }
@@ -505,13 +505,13 @@ function renderNews(){
   const el=document.getElementById("newsEvents");if(!el)return;
   const now=Date.now();
   const upcoming=NEWS.filter(e=>new Date(e.date).getTime()>now).slice(0,8);
-  if(!upcoming.length){el.innerHTML='<p class="muted">No upcoming USD high-impact events this week.</p>';return;}
+  if(!upcoming.length){el.innerHTML='<p class="muted">No upcoming 🔴/🟠 USD events this week in the list feed — see the calendar below.</p>';return;}
   el.innerHTML=upcoming.map(e=>{
     const t=new Date(e.date),mins=Math.round((t-now)/60000);
     const when=t.toLocaleString([],{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hour12:false});
     const cd=mins<60?`in ${mins} min`:mins<1440?`in ${Math.floor(mins/60)}h ${mins%60}m`:`in ${Math.floor(mins/1440)}d`;
-    const hot=mins<=30?' style="color:var(--red);font-weight:700"':"";
-    return `<div class="kv"><span>🔴 ${e.title} <span class="muted">(${e.country})</span></span><b${hot}>${when} · ${cd}</b></div>
+    const hot=(mins<=30&&e.impact==="High")?' style="color:var(--red);font-weight:700"':"";
+    return `<div class="kv"><span>${e.impact==="High"?"🔴":"🟠"} ${e.title} <span class="muted">(${e.country})</span></span><b${hot}>${when} · ${cd}</b></div>
       <div class="muted" style="margin:-4px 0 6px">Forecast ${e.forecast||"—"} · Previous ${e.previous||"—"}</div>`;
   }).join("");
 }
@@ -532,6 +532,7 @@ function showNewsPopup(e,mins){
 function checkNewsPopup(){
   const now=Date.now();
   for(const e of NEWS){
+    if(e.impact!=="High")continue;
     const mins=Math.round((new Date(e.date).getTime()-now)/60000);
     if(mins>0&&mins<=30){
       const key="mmb-news-"+e.date+"-"+e.title;
