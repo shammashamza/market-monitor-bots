@@ -195,8 +195,8 @@ const STRATEGIES={
 let strategy=localStorage.getItem("mmb-strategy")||"trend";
 if(!STRATEGIES[strategy])strategy="trend";
 function setStrategy(id){strategy=id;localStorage.setItem("mmb-strategy",id);refresh();}
-function plan(m){
-  const st=STRATEGIES[strategy];
+function plan(m,stratId){
+  stratId=stratId||strategy; const st=STRATEGIES[stratId];
   const reads=m.reads.filter(r=>st.tfs.includes(r.label));
   const wsum=reads.reduce((a,r)=>a+(st.weights[r.label]||0),0)||1;
   const score=clamp(Math.round(reads.reduce((a,r)=>a+r.score*(st.weights[r.label]||0),0)/wsum*10)/10,-100,100);
@@ -205,13 +205,13 @@ function plan(m){
   const grade=(Math.abs(score)>=75&&aligned>=st.needAlign)?"A+":(Math.abs(score)>=st.aScore&&aligned>=st.needAlign)?"A":(Math.abs(score)>=55&&aligned>=2)?"B":"C";
   const atrRead=m.reads.find(r=>r.label===st.atrTf), zoneRead=m.reads.find(r=>r.label===st.zoneTf);
   const atr=atrRead?atrRead.atr:0;
-  const zone=strategy==="trend"?(zoneRead.e9+zoneRead.e21)/2:zoneRead.e9;
+  const zone=(stratId==="trend"||stratId==="runner")?(zoneRead.e9+zoneRead.e21)/2:zoneRead.e9;
   const entry=dir==="SHORT"?Math.max(m.price,zone):Math.min(m.price,zone);
   const sl=dir==="SHORT"?entry+st.slMult*atr:entry-st.slMult*atr;
   const tp=dir==="SHORT"?entry-st.tpMult*atr:entry+st.tpMult*atr;
   const riskDist=Math.abs(entry-sl), size=riskDist?1/riskDist:0;
   const tf={iv:st.chartIv,label:st.name+" · "+st.tfs.join("/")+" · chart "+st.chartIv+"m"};
-  return {dir,aligned,grade,entry,sl,tp,size,riskDist,tpDist:Math.abs(tp-entry),tf,atr,score,reads,strategy,
+  return {dir,aligned,grade,entry,sl,tp,size,riskDist,tpDist:Math.abs(tp-entry),tf,atr,score,reads,strategy:stratId,
           rr:(st.tpMult/st.slMult),slMult:st.slMult,tpMult:st.tpMult,atrTf:st.atrTf,totalTf:reads.length};
 }
 function renderSignal(m){
@@ -219,7 +219,7 @@ function renderSignal(m){
   const cls=pl.dir==="LONG"?"buy":"sell";
   document.getElementById("signal").innerHTML=`
    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${Object.keys(STRATEGIES).map(id=>`<button onclick="setStrategy('${id}')" style="flex:1 1 42%;padding:8px 4px;border-radius:8px;border:1px solid var(--border,#333);cursor:pointer;font-weight:${id===strategy?"800":"400"};background:${id===strategy?"var(--gold,#d4a017)":"transparent"};color:${id===strategy?"#111":"inherit"}">${STRATEGIES[id].name}</button>`).join("")}</div>
-   <div class="muted" style="margin-bottom:8px">${STRATEGIES[strategy].desc}</div>
+   <div class="muted" style="margin-bottom:8px">${STRATEGIES[strategy].desc}${(strategy==="scalp1"||strategy==="scalp3")&&m.id!=="gold"?"<br>⚠️ Scalp strategies are gold-only — no paper trade or pop-up on "+m.name+".":""}</div>
    <div class="sig ${live?cls:"watch"}">${live?(pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT")+" · Grade "+pl.grade:"⚪ WAIT · Grade "+pl.grade+" — no trade (A/A+ only)"}</div>
    <div class="muted">${m.name} · ${STRATEGIES[strategy].name} confidence ${pl.score>0?"+":""}${pl.score}/100 · ${pl.aligned}/${pl.totalTf} timeframes aligned</div>
    <div>${pl.reads.map(r=>`<span class="chip" style="color:${r.score>0?"var(--green)":r.score<0?"var(--red)":"var(--muted)"}">${r.label} ${r.score>0?"▲ LONG":r.score<0?"▼ SHORT":"—"} ${r.score>0?"+":""}${r.score}</span>`).join("")}</div>
@@ -232,7 +232,7 @@ function renderSignal(m){
    <div class="kv"><span>Risk per trade</span><b>1% = $1</b></div>
    <div class="kv"><span>Position size</span><b>${pl.size.toFixed(3)} units</b></div>
    <div class="kv"><span>SL / TP distance</span><b>${fmt(pl.riskDist,m.dec)} / ${fmt(pl.tpDist,m.dec)} pts</b></div>
-   <p class="muted" style="margin:8px 0 0">📐 ${pl.tf.label}<br>Move SL to breakeven at +1R (${fmt(pl.dir==="LONG"?pl.entry+pl.riskDist:pl.entry-pl.riskDist,m.dec)}). Max 2 trades/day · max daily loss 2%. ${live?"Invalidated beyond stop-loss.":"Levels activate only when grade improves to B or A."}</p>`;
+   <p class="muted" style="margin:8px 0 0">📐 ${pl.tf.label}<br>Move SL to breakeven at +1R (${fmt(pl.dir==="LONG"?pl.entry+pl.riskDist:pl.entry-pl.riskDist,m.dec)}). Max 2 trades/day · max daily loss 2%. ${live?"Invalidated beyond stop-loss.":"Levels activate only when grade improves to A or A+."}</p>`;
   // Price ladder beside the chart: TP / Entry / Now / SL on one scale
   const hi=Math.max(pl.tp,pl.sl,m.price), lo=Math.min(pl.tp,pl.sl,m.price), span=(hi-lo)||1;
   const pos=v=>((hi-v)/span*100).toFixed(1);
@@ -312,7 +312,7 @@ let period="day";
 function loadTrades(){try{return JSON.parse(localStorage.getItem("mmb-trades")||"null")}catch(e){return null}}
 function saveTrades(t){localStorage.setItem("mmb-trades",JSON.stringify(t));}
 function getTrades(){let t=loadTrades();
-  if(!t){t=[{id:"seed1",market:"gold",dir:"SHORT",grade:"A",entry:3667.04,sl:3691.94,tp:3625.53,size:0.040,
+  if(!t){t=[{id:"seed1",market:"gold",strategy:"trend",rr:1.67,dir:"SHORT",grade:"A",entry:3667.04,sl:3691.94,tp:3625.53,size:0.040,
     openedAt:Date.now()-864e5,activatedAt:Date.now()-864e5,status:"running",be:false}];saveTrades(t);}
   return t;}
 function tradeR(tr,price){const risk=Math.abs(tr.entry-tr.sl);
@@ -320,12 +320,16 @@ function tradeR(tr,price){const risk=Math.abs(tr.entry-tr.sl);
 function updateTrades(){
   if(!isOpenAt(new Date()))return;
   let trades=getTrades(),changed=false;
-  for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;const pl=plan(d);
-    let open=trades.find(t=>t.market===m.id&&(t.status==="pending"||t.status==="running"));
-    if(!open&&(pl.grade==="A"||pl.grade==="A+")){
-      trades.push({id:"t"+Date.now()+m.id,market:m.id,dir:pl.dir,grade:pl.grade,entry:pl.entry,
+  for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;
+   for(const stratId of Object.keys(STRATEGIES)){
+    if((stratId==="scalp1"||stratId==="scalp3")&&m.id!=="gold")continue;
+    let open=trades.find(t=>t.market===m.id&&(t.strategy||"trend")===stratId&&(t.status==="pending"||t.status==="running"));
+    // Only the selected strategy opens new trades; open trades from any strategy keep tracking to TP/SL/BE.
+    if(!open&&stratId===strategy){const pl=plan(d,stratId);
+    if(pl.grade==="A"||pl.grade==="A+"){
+      trades.push({id:"t"+Date.now()+m.id+stratId,market:m.id,strategy:stratId,rr:pl.rr,dir:pl.dir,grade:pl.grade,entry:pl.entry,
         sl:pl.sl,tp:pl.tp,size:pl.size,openedAt:Date.now(),status:"pending",be:false});
-      changed=true;open=trades[trades.length-1];}
+      changed=true;open=trades[trades.length-1];}}
     if(!open)continue;
     const price=d.price;
     if(open.status==="pending"){
@@ -343,16 +347,17 @@ function updateTrades(){
       if(tpHit||slHit||beHit){
         open.status=tpHit?"win":beHit&&!slHit?"be":"loss";
         open.closedAt=Date.now();open.closePrice=price;
-        open.resultR=open.status==="win"?1.67:open.status==="be"?0:-1;changed=true;
-        showPopup(open.status==="win"?"✅ TRADE WIN +1.67R":open.status==="be"?"🟡 BREAKEVEN 0R":"❌ TRADE LOSS -1R",
+        open.resultR=open.status==="win"?(open.rr||1.67):open.status==="be"?0:-1;changed=true;
+        showPopup(open.status==="win"?"✅ TRADE WIN +"+(open.rr||1.67).toFixed(2)+"R":open.status==="be"?"🟡 BREAKEVEN 0R":"❌ TRADE LOSS -1R",
           d,open,"Closed at "+fmt(price,d.dec)+". Result saved to your calendar.");}
-    }}
+    }}}
   if(changed)saveTrades(trades);
 }
 function showPopup(title,m,tr,note){
   document.getElementById("aplusBox").innerHTML=`
    <div class="big">${title}</div>
    <div class="sig ${tr.dir==="LONG"?"buy":"sell"}" style="font-size:22px">${m.name} ${tr.dir} · Grade ${tr.grade}</div>
+   <p class="muted">${STRATEGIES[tr.strategy||"trend"].name} · ${(tr.rr||1.67).toFixed(2)}R target</p>
    <div class="kv"><span>🎯 Entry</span><b>${fmt(tr.entry,m.dec)}</b></div>
    <div class="kv"><span>🛑 Stop-loss</span><b style="color:var(--red)">${fmt(tr.sl,m.dec)}</b></div>
    <div class="kv"><span>✅ Take-profit</span><b style="color:var(--green)">${fmt(tr.tp,m.dec)}</b></div>
@@ -383,10 +388,14 @@ function renderResults(){
     <div class="card"><div class="muted">🟡 Breakeven</div><div class="price" style="color:var(--gold)">${bes}</div></div>
     <div class="card"><div class="muted">Win rate</div><div class="price">${decided?pct+"%":"—"}</div>
       <div class="muted">Net ${netR>=0?"+":""}${netR.toFixed(2)}R · $${(netR*1).toFixed(2)} paper</div></div></div>`;
+  html+=Object.keys(STRATEGIES).map(id=>{const c=closed.filter(t=>(t.strategy||"trend")===id);
+    const w=c.filter(t=>t.status==="win").length,l=c.filter(t=>t.status==="loss").length,b=c.filter(t=>t.status==="be").length;
+    const nr=c.reduce((a,t)=>a+(t.resultR||0),0);
+    return `<div class="kv"><span>${STRATEGIES[id].name}</span><b>✅${w} ❌${l} 🟡${b} · ${w+l?Math.round(w/(w+l)*100)+"%":"—"} · ${nr>=0?"+":""}${nr.toFixed(2)}R</b></div>`}).join("");
   html+=running.length?running.map(t=>{const d=DATA[t.market];
     const r=d&&t.status==="running"?tradeR(t,d.price):0;
-    const pctBar=Math.max(0,Math.min(100,(r+1)/2.67*100));
-    return `<div class="kv"><span>${t.status==="running"?"▶️ RUNNING":"⏳ PENDING"} · ${t.market.toUpperCase()} ${t.dir} · Grade ${t.grade}${t.be?" · 🛡️ breakeven set":""}</span>
+    const pctBar=Math.max(0,Math.min(100,(r+1)/((t.rr||1.67)+1)*100));
+    return `<div class="kv"><span>${t.status==="running"?"▶️ RUNNING":"⏳ PENDING"} · ${t.market.toUpperCase()} ${t.dir} · ${STRATEGIES[t.strategy||"trend"].name} · Grade ${t.grade}${t.be?" · 🛡️ breakeven set":""}</span>
      <b>${t.status==="running"?(r>=0?"+":"")+r.toFixed(2)+"R":"entry "+fmt(t.entry,d?d.dec:2)}</b></div>
      <div class="pbar"><i style="width:${pctBar}%;background:${r>=0?"var(--green)":"var(--red)"}"></i></div>
      <div class="muted">Entry ${fmt(t.entry,d?d.dec:2)} · SL ${fmt(t.sl,d?d.dec:2)} · TP ${fmt(t.tp,d?d.dec:2)} · 1:1 at ${fmt(t.dir==="LONG"?t.entry+Math.abs(t.entry-t.sl):t.entry-Math.abs(t.entry-t.sl),d?d.dec:2)}</div>`}).join("")
@@ -404,29 +413,32 @@ function renderResults(){
       html+=`<div class="${cls} ${isToday?"today":""}"><b>${new Date(dayStart).getDate()}</b><br>${dc.length?`✅${w} ❌${l}${b?" 🟡"+b:""}`:"·"}</div>`;}
     html+="</div>";}
   html+=closed.length?closed.slice().reverse().map(t=>{const d=DATA[t.market];
-    return `<div class="kv"><span>${t.status==="win"?"✅ WIN":t.status==="be"?"🟡 BE":"❌ LOSS"} · ${t.market.toUpperCase()} ${t.dir} · ${new Date(t.closedAt).toLocaleString([],{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hour12:false})}</span>
+    return `<div class="kv"><span>${t.status==="win"?"✅ WIN":t.status==="be"?"🟡 BE":"❌ LOSS"} · ${t.market.toUpperCase()} ${t.dir} · ${STRATEGIES[t.strategy||"trend"].name} · ${new Date(t.closedAt).toLocaleString([],{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hour12:false})}</span>
     <b>${t.resultR>=0?"+":""}${t.resultR.toFixed(2)}R</b></div>`}).join("")
     :'<p class="muted">No closed trades in this period yet.</p>';
   el.innerHTML=html;
 }
 function checkAPlus(){
-  for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;const pl=plan(d);
+  for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;
+    if((strategy==="scalp1"||strategy==="scalp3")&&m.id!=="gold")continue;
+    const pl=plan(d);
     if((pl.grade!=="A+"&&pl.grade!=="A")||!isOpenAt(new Date()))continue;
-    const sig=strategy+m.id+pl.grade+pl.dir+Math.round(pl.entry);
-    if(localStorage.getItem("mmb-aplus-shown")===sig)continue;
-    localStorage.setItem("mmb-aplus-shown",sig);
+    const sig=pl.grade+pl.dir+Math.round(pl.entry);
+    const key="mmb-aplus-shown-"+strategy+"-"+m.id;
+    if(localStorage.getItem(key)===sig)continue;
+    localStorage.setItem(key,sig);
     showAPlus(d,pl);return;}
 }
 function showAPlus(m,pl){
   const cls=pl.dir==="LONG"?"buy":"sell";
   document.getElementById("aplusBox").innerHTML=`
    <div class="big">⭐ ${pl.grade} SETUP</div>
-   <div class="sig ${cls}" style="font-size:24px">${m.name} ${pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT"} · confidence ${m.score>0?"+":""}${m.score}/100</div>
-   <p class="muted">3/3 timeframes aligned · ${pl.tf.label}</p>
+   <div class="sig ${cls}" style="font-size:24px">${m.name} ${pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT"} · confidence ${pl.score>0?"+":""}${pl.score}/100</div>
+   <p class="muted">${STRATEGIES[pl.strategy].name} · ${pl.aligned}/${pl.totalTf} timeframes aligned · ${pl.tf.label}</p>
    <div class="kv"><span>🎯 Entry</span><b>${fmt(pl.entry,m.dec)}</b></div>
    <div class="kv"><span>🛑 Stop-loss</span><b style="color:var(--red)">${fmt(pl.sl,m.dec)}</b></div>
    <div class="kv"><span>✅ Take-profit</span><b style="color:var(--green)">${fmt(pl.tp,m.dec)}</b></div>
-   <div class="kv"><span>Reward:risk · size @1% risk</span><b>1.67 · ${pl.size.toFixed(3)} units</b></div>
+   <div class="kv"><span>Reward:risk · size @1% risk</span><b>${pl.rr.toFixed(2)} · ${pl.size.toFixed(3)} units</b></div>
    <p style="display:flex;gap:8px;margin:16px 0 0">
      <button class="cta" style="flex:1" onclick="closeAPlus('${m.id}')">View chart</button>
      <button style="flex:1" onclick="closeAPlus()">Dismiss</button></p>
@@ -434,7 +446,7 @@ function showAPlus(m,pl){
   document.getElementById("aplus").style.display="flex";
   playAlertSound();
   if(window.Notification&&Notification.permission==="granted")
-    new Notification("⭐ A+ setup: "+m.name+" "+pl.dir,{body:"Entry "+fmt(pl.entry,m.dec)+" · SL "+fmt(pl.sl,m.dec)+" · TP "+fmt(pl.tp,m.dec)});
+    new Notification("⭐ "+pl.grade+" setup: "+m.name+" "+pl.dir,{body:"Entry "+fmt(pl.entry,m.dec)+" · SL "+fmt(pl.sl,m.dec)+" · TP "+fmt(pl.tp,m.dec)});
 }
 function closeAPlus(id){document.getElementById("aplus").style.display="none";
   if(id){selectMarket(id);document.getElementById("tv").scrollIntoView({behavior:"smooth"});}}
