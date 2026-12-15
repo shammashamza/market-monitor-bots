@@ -279,16 +279,17 @@ function renderSignal(m){
    <div class="sig ${live?cls:"watch"}">${live?(pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT")+" · Grade "+pl.grade:"⚪ WAIT · Grade "+pl.grade+" — no trade (A/A+ only)"}</div>
    <div class="muted">${m.name} · ${STRATEGIES[strategy].name} confidence ${pl.score>0?"+":""}${pl.score}/100 · ${pl.aligned}/${pl.totalTf} timeframes aligned</div>
    <div>${pl.reads.map(r=>`<span class="chip" style="color:${r.score>0?"var(--green)":r.score<0?"var(--red)":"var(--muted)"}">${r.label} ${r.score>0?"▲ LONG":r.score<0?"▼ SHORT":"—"} ${r.score>0?"+":""}${r.score}</span>`).join("")}</div>
+   <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px;margin:12px 0">
+     <div class="card" style="padding:12px"><div class="muted">🎯 Entry ${live?"(pullback)":"(watch zone)"}</div><div style="font-size:20px;font-weight:800">${fmt(pl.entry,m.dec)}</div></div>
+     <div class="card" style="padding:12px"><div class="muted">Reward : risk</div><div style="font-size:20px;font-weight:800">${pl.rr.toFixed(2)} : 1</div></div>
+     <div class="card" style="padding:12px"><div class="muted">🛑 Stop-loss (${pl.slMult}×ATR ${pl.atrTf})</div><div style="font-size:20px;font-weight:800;color:var(--red)">${fmt(pl.sl,m.dec)}</div><div class="muted">${fmt(pl.riskDist,m.dec)} pts</div></div>
+     <div class="card" style="padding:12px"><div class="muted">✅ Take-profit (${pl.tpMult}×ATR ${pl.atrTf})</div><div style="font-size:20px;font-weight:800;color:var(--green)">${fmt(pl.tp,m.dec)}</div><div class="muted">${fmt(pl.tpDist,m.dec)} pts</div></div>
+     <div class="card" style="padding:12px"><div class="muted">Risk per trade</div><div style="font-size:20px;font-weight:800">1% = $1</div></div>
+     <div class="card" style="padding:12px"><div class="muted">Position size</div><div style="font-size:20px;font-weight:800">${pl.size.toFixed(3)} units</div></div>
+   </div>
+   <p class="muted" style="margin:8px 0">📐 ${pl.tf.label}<br>Move SL to breakeven at +1R (${fmt(pl.dir==="LONG"?pl.entry+pl.riskDist:pl.entry-pl.riskDist,m.dec)}). Max 2 trades/day · max daily loss 2%. ${live?"Invalidated beyond stop-loss.":"Levels activate only when grade improves to A or A+."}</p>
    <div id="sessions"></div>
-   <div id="tfcounter"></div>
-   <div class="kv"><span>🎯 Entry ${live?"(pullback zone)":"(watch zone)"}</span><b>${fmt(pl.entry,m.dec)}</b></div>
-   <div class="kv"><span>🛑 Stop-loss (${pl.slMult}×ATR ${pl.atrTf})</span><b style="color:var(--red)">${fmt(pl.sl,m.dec)}</b></div>
-   <div class="kv"><span>✅ Take-profit (${pl.tpMult}×ATR ${pl.atrTf})</span><b style="color:var(--green)">${fmt(pl.tp,m.dec)}</b></div>
-   <div class="kv"><span>Reward : risk</span><b>${pl.rr.toFixed(2)} : 1</b></div>
-   <div class="kv"><span>Risk per trade</span><b>1% = $1</b></div>
-   <div class="kv"><span>Position size</span><b>${pl.size.toFixed(3)} units</b></div>
-   <div class="kv"><span>SL / TP distance</span><b>${fmt(pl.riskDist,m.dec)} / ${fmt(pl.tpDist,m.dec)} pts</b></div>
-   <p class="muted" style="margin:8px 0 0">📐 ${pl.tf.label}<br>Move SL to breakeven at +1R (${fmt(pl.dir==="LONG"?pl.entry+pl.riskDist:pl.entry-pl.riskDist,m.dec)}). Max 2 trades/day · max daily loss 2%. ${live?"Invalidated beyond stop-loss.":"Levels activate only when grade improves to A or A+."}</p>`;
+   <div id="tfcounter"></div>`;
   // Price ladder beside the chart: TP / Entry / Now / SL on one scale
   const hi=Math.max(pl.tp,pl.sl,m.price), lo=Math.min(pl.tp,pl.sl,m.price), span=(hi-lo)||1;
   const pos=v=>((hi-v)/span*100).toFixed(1);
