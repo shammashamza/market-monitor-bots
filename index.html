@@ -194,10 +194,12 @@ const STRATEGIES={
    tfs:["5m","15m"],weights:{"5m":0.7,"15m":0.3},atrTf:"5m",zoneTf:"5m",slMult:1.5,tpMult:1.5,chartIv:"3",aScore:60,needAlign:2},
  smc:{name:"🧠 SMC Sweep 3R (Nasdaq)",desc:"Nasdaq only · Raja Banks style: liquidity sweep + market structure shift (15m) · SL beyond sweep · TP 3R · backtest 60d: 31.5% wins, +19R · signal updates every 15 min",
    tfs:["15m"],weights:{"15m":1},atrTf:"15m",zoneTf:"15m",slMult:1,tpMult:3,chartIv:"15",aScore:60,needAlign:1},
+ magic:{name:"🪄 Magic Lines (Gold)",desc:"Gold only · 1h swing high/low lines · buy lower lines, sell upper lines · 15m signal candle entry · TP opposite lines · backtest 60d max2/day: 29.9% wins, +30.2R · signal updates every 15 min",
+   tfs:["15m"],weights:{"15m":1},atrTf:"15m",zoneTf:"15m",slMult:1,tpMult:3,chartIv:"15",aScore:60,needAlign:1},
  runner:{name:"🏃 Trend Runner 3R",desc:"1h/4h trend runner · pullback entry at EMA zone · SL 1.5×ATR(1h) · TP 4.5×ATR = 3R · breakeven at 1R · max 2 trades/day · no entry before red-folder news",
    tfs:["15m","1h","4h"],weights:{"15m":0.15,"1h":0.35,"4h":0.4},atrTf:"1h",zoneTf:"1h",slMult:1.5,tpMult:4.5,chartIv:"60",aScore:65,needAlign:3}};
-let SMC=null;
-const ACTIVE_STRATEGIES=["trend","smc"];
+let SMC=null;let MAGIC=null;
+const ACTIVE_STRATEGIES=["trend","smc","magic"];
 let strategy=localStorage.getItem("mmb-strategy")||"trend";
 if(!ACTIVE_STRATEGIES.includes(strategy))strategy="trend";
 function setStrategy(id){strategy=id;localStorage.setItem("mmb-strategy",id);refresh();}
@@ -217,6 +219,22 @@ function plan(m,stratId){
     return {dir,aligned:grade==="A"?1:0,grade,entry,sl,tp,size:riskDist?1/riskDist:0,riskDist,tpDist:Math.abs(tp-entry),
       tf:{iv:"15",label:st.name+(sig?" · sweep "+fmt(sig.sweep_level,0):" · waiting for sweep+MSS")+" · chart 15m"},
       atr:r15.atr,score:grade==="A"?(dir==="SHORT"?-70:70):0,reads:[r15],strategy:stratId,rr:3,slMult:1,tpMult:3,atrTf:"15m",totalTf:1};
+  }
+  if(stratId==="magic"){
+    const sig=(typeof MAGIC!=="undefined"&&MAGIC)?MAGIC.signal:null;
+    const zones=(typeof MAGIC!=="undefined"&&MAGIC)?MAGIC.zones:null;
+    const r15=m.reads.find(r=>r.label==="15m");
+    const fresh=sig&&(Date.now()/1000-sig.time)<3600;
+    const dir=sig?sig.dir:"LONG";
+    const entry=sig?sig.entry:m.price;
+    const sl=sig?sig.sl:m.price-r15.atr;
+    const tp=sig?sig.tp:m.price+3*r15.atr;
+    const riskDist=Math.abs(entry-sl);
+    const near=sig&&riskDist&&Math.abs(m.price-entry)<=0.5*riskDist;
+    const grade=(fresh&&near)?"A":sig?"B":"C";
+    return {dir,aligned:grade==="A"?1:0,grade,entry,sl,tp,size:riskDist?1/riskDist:0,riskDist,tpDist:Math.abs(tp-entry),
+      tf:{iv:"15",label:st.name+(zones?" · sell lines "+fmt(zones.top[0],0)+"–"+fmt(zones.top[1],0)+" · buy lines "+fmt(zones.bottom[0],0)+"–"+fmt(zones.bottom[1],0):" · waiting for lines")+" · chart 15m"},
+      atr:r15.atr,score:grade==="A"?(dir==="SHORT"?-70:70):0,reads:[r15],strategy:stratId,rr:sig?sig.rr:3,slMult:1,tpMult:3,atrTf:"15m",totalTf:1};
   }
   if(stratId==="indexvwap"){
     const r5=m.reads.find(r=>r.label==="5m"), r15=m.reads.find(r=>r.label==="15m");
@@ -257,7 +275,7 @@ function renderSignal(m){
   const cls=pl.dir==="LONG"?"buy":"sell";
   document.getElementById("signal").innerHTML=`
    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${ACTIVE_STRATEGIES.map(id=>`<button onclick="setStrategy('${id}')" style="flex:1 1 42%;padding:8px 4px;border-radius:8px;border:1px solid var(--border,#333);cursor:pointer;font-weight:${id===strategy?"800":"400"};background:${id===strategy?"var(--gold,#d4a017)":"transparent"};color:${id===strategy?"#111":"inherit"}">${STRATEGIES[id].name}</button>`).join("")}</div>
-   <div class="muted" style="margin-bottom:8px">${STRATEGIES[strategy].desc}${(strategy==="scalp1"||strategy==="scalp3")&&m.id!=="gold"?"<br>⚠️ Scalp strategies are gold-only — no paper trade or pop-up on "+m.name+".":strategy==="indexvwap"&&m.id==="gold"?"<br>⚠️ Index EMA+VWAP is S&P 500/Nasdaq only — no paper trade or pop-up on Gold.":strategy==="smc"&&m.id!=="us100"?"<br>⚠️ SMC Sweep is Nasdaq only — no paper trade or pop-up on "+m.name+".":""}</div>
+   <div class="muted" style="margin-bottom:8px">${STRATEGIES[strategy].desc}${(strategy==="scalp1"||strategy==="scalp3")&&m.id!=="gold"?"<br>⚠️ Scalp strategies are gold-only — no paper trade or pop-up on "+m.name+".":strategy==="indexvwap"&&m.id==="gold"?"<br>⚠️ Index EMA+VWAP is S&P 500/Nasdaq only — no paper trade or pop-up on Gold.":strategy==="smc"&&m.id!=="us100"?"<br>⚠️ SMC Sweep is Nasdaq only — no paper trade or pop-up on "+m.name+".":strategy==="magic"&&m.id!=="gold"?"<br>⚠️ Magic Lines is Gold only — no paper trade or pop-up on "+m.name+".":""}</div>
    <div class="sig ${live?cls:"watch"}">${live?(pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT")+" · Grade "+pl.grade:"⚪ WAIT · Grade "+pl.grade+" — no trade (A/A+ only)"}</div>
    <div class="muted">${m.name} · ${STRATEGIES[strategy].name} confidence ${pl.score>0?"+":""}${pl.score}/100 · ${pl.aligned}/${pl.totalTf} timeframes aligned</div>
    <div>${pl.reads.map(r=>`<span class="chip" style="color:${r.score>0?"var(--green)":r.score<0?"var(--red)":"var(--muted)"}">${r.label} ${r.score>0?"▲ LONG":r.score<0?"▼ SHORT":"—"} ${r.score>0?"+":""}${r.score}</span>`).join("")}</div>
@@ -365,6 +383,7 @@ function updateTrades(){
     if((stratId==="scalp1"||stratId==="scalp3")&&m.id!=="gold")continue;
     if(stratId==="indexvwap"&&m.id==="gold")continue;
     if(stratId==="smc"&&m.id!=="us100")continue;
+    if(stratId==="magic"&&m.id!=="gold")continue;
     let open=trades.find(t=>t.market===m.id&&(t.strategy||"trend")===stratId&&(t.status==="pending"||t.status==="running"));
     // Stale pending entries expire instead of blocking new setups or activating late at an old price:
     // SMC signals are only fresh for 1h; Trend pullback entries expire after 4h (same as the MT5 EA).
@@ -524,6 +543,7 @@ function checkAPlus(){
     if((strategy==="scalp1"||strategy==="scalp3")&&m.id!=="gold")continue;
     if(strategy==="indexvwap"&&m.id==="gold")continue;
     if(strategy==="smc"&&m.id!=="us100")continue;
+    if(strategy==="magic"&&m.id!=="gold")continue;
     const pl=plan(d);
     if((pl.grade!=="A+"&&pl.grade!=="A")||!isOpenAt(new Date()))continue;
     const sig=pl.grade+pl.dir+Math.round(pl.entry);
@@ -628,6 +648,7 @@ function manualRefresh(){
 async function refresh(){
   for(const m of MARKETS){try{DATA[m.id]=await fetchMarket(m);}catch(e){console.warn(m.id,e);}}
   try{SMC=await (await fetch("smc.json?t="+Date.now())).json();}catch(e){}
+  try{MAGIC=await (await fetch("magic.json?t="+Date.now())).json();}catch(e){}
   render();updateTrades();checkAPlus();renderResults();
 }
 refresh();chart();setInterval(refresh,60000);
