@@ -91,7 +91,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 </div>
 <section class="card" style="margin:14px 0"><h2>🗞️ News events — 🔴 high &amp; 🟠 medium impact</h2>
 <div id="newsEvents">Loading economic calendar…</div>
-<p class="muted">Only 🔴 red-folder (high) and 🟠 orange-folder (medium) USD events are shown. A pop-up with sound &amp; vibration fires 30 minutes before each 🔴 red-folder release while the app is open. Avoid opening new trades right before these releases.</p>
+<p class="muted">Source: ForexFactory. Only 🔴 red-folder (high) and 🟠 orange-folder (medium) USD events are shown. A pop-up with sound &amp; vibration fires 30 minutes before each 🔴 red-folder release while the app is open. Avoid opening new trades right before these releases.</p>
 <div id="tvCalendar"></div></section>
 
 <section class="card" style="margin:14px 0"><h2>Trade status &amp; results</h2>
@@ -491,7 +491,7 @@ let NEWS=[];
 async function loadNews(){
   const src="https://nfs.faireconomy.media/ff_calendar_thisweek.json";
   let data=null;
-  for(const url of ["https://api.allorigins.win/raw?url="+encodeURIComponent(src),src]){
+  for(const url of ["news.json?v="+Math.floor(Date.now()/1800e3),"https://api.allorigins.win/raw?url="+encodeURIComponent(src),src]){
     try{const r=await fetch(url);if(r.ok){data=await r.json();break;}}catch(e){}
   }
   const el=document.getElementById("newsEvents");
