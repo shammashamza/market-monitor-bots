@@ -14,7 +14,7 @@
 <title>Market Monitor Bots — Gold · US100</title>
 <meta name="description" content="AI market monitor for Gold and US100. Live signals, graded London/New York session setups, paper trading. No profit is guaranteed.">
 <style>
-:root{--bg:#0b0f14;--card:#111827;--card2:#0f172a;--btn:#1f2937;--line:#1f2937;--text:#e5e7eb;--muted:#9ca3af;--gold:#f59e0b;--green:#22c55e;--red:#ef4444}
+:root{--bg:#050807;--card:#0d1512;--card2:#0a100d;--btn:#1a2420;--line:#1e2e26;--text:#f2f5f3;--muted:#9fb3a8;--gold:#f59e0b;--green:#2ee06f;--red:#ff5c5c}
 html[data-theme="light"]{--bg:#f4f6fa;--card:#ffffff;--card2:#eef2f7;--btn:#e5eaf1;--line:#d7dee8;--text:#111827;--muted:#5b6b7f;--gold:#d97706;--green:#16a34a;--red:#dc2626}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 .wrap{max-width:1280px;margin:auto;padding:20px 16px 48px}
@@ -24,13 +24,13 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
 h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:28px 0 8px}
 .sub{color:var(--muted);max-width:680px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:20px 0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card{background:linear-gradient(160deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .card.best{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
 .muted{color:var(--muted);font-size:13px}.price{font-size:32px;font-weight:800;margin:6px 0}
 .sig{font-size:20px;font-weight:800}.buy{color:var(--green)}.sell{color:var(--red)}.watch{color:var(--muted)}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
 button{background:var(--btn);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:10px 18px;font-weight:700;cursor:pointer}
-button.active{background:var(--gold);color:#111;border-color:var(--gold)}
+button.active{background:var(--green);color:#04150a;border-color:var(--green)}
 table{width:100%;border-collapse:collapse}td,th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}
 .kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)}
 .cta{background:var(--gold);color:#111;border:none;border-radius:12px;padding:12px 20px;font-weight:800}
@@ -58,7 +58,7 @@ small{color:var(--muted)}a{color:var(--gold)}
 #aplus .box{background:var(--card);color:var(--text);border:2px solid var(--gold);border-radius:20px;padding:24px;max-width:420px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5);animation:pop .25s ease}
 @keyframes pop{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
 #aplus .big{font-size:30px;font-weight:900}
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px}
+.cal{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:10px}
 .cal div{border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center;font-size:12px;min-height:52px}
 .cal .win{background:rgba(34,197,94,.18);border-color:var(--green)}
 .cal .loss{background:rgba(239,68,68,.18);border-color:var(--red)}
@@ -443,6 +443,17 @@ function renderResults(){
     <div class="card"><div class="muted">🟡 Breakeven</div><div class="price" style="color:var(--gold)">${bes}</div></div>
     <div class="card"><div class="muted">Win rate</div><div class="price">${decided?pct+"%":"—"}</div>
       <div class="muted">Net ${netR>=0?"+":""}${netR.toFixed(2)}R · $${(netR*1).toFixed(2)} paper</div></div></div>`;
+  const bestT=closed.slice().sort((a,b)=>(b.resultR||0)-(a.resultR||0))[0];
+  const worstT=closed.slice().sort((a,b)=>(a.resultR||0)-(b.resultR||0))[0];
+  const durs=closed.filter(t=>t.activatedAt&&t.closedAt).map(t=>(t.closedAt-t.activatedAt)/60000);
+  const avgDur=durs.length?Math.round(durs.reduce((a,b)=>a+b,0)/durs.length):0;
+  html+=`<div class="grid" style="margin:10px 0">
+    <div class="card"><div class="muted">Total trades</div><div class="price">${closed.length}</div></div>
+    <div class="card"><div class="muted">Win rate</div><div class="price" style="color:var(--green)">${decided?pct+"%":"—"}</div></div>
+    <div class="card"><div class="muted">Avg duration</div><div class="price">${avgDur?Math.floor(avgDur/60)+"h "+(avgDur%60)+"m":"—"}</div></div></div>`;
+  if(bestT)html+=`<div class="grid" style="margin:10px 0">
+    <div class="card"><div class="muted">🏆 Best trade</div><div class="price" style="color:var(--green)">${bestT.resultR>=0?"+":""}${bestT.resultR.toFixed(2)}R</div><div class="muted">${bestT.market.toUpperCase()} ${bestT.dir} · ${STRATEGIES[bestT.strategy||"trend"].name}</div></div>
+    <div class="card"><div class="muted">📉 Worst trade</div><div class="price" style="color:var(--red)">${worstT.resultR>=0?"+":""}${worstT.resultR.toFixed(2)}R</div><div class="muted">${worstT.market.toUpperCase()} ${worstT.dir} · ${STRATEGIES[worstT.strategy||"trend"].name}</div></div></div>`;
   html+='<div style="margin:12px 0 4px;font-weight:700">By strategy · overall</div><div class="grid" style="margin:8px 0">'+ACTIVE_STRATEGIES.map(id=>{const c=trades.filter(t=>t.closedAt&&(t.strategy||"trend")===id);
     const w=c.filter(t=>t.status==="win").length,l=c.filter(t=>t.status==="loss").length,b=c.filter(t=>t.status==="be").length;
     const nr=c.reduce((a,t)=>a+(t.resultR||0),0);
@@ -475,16 +486,23 @@ function renderResults(){
   const mDays=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
   const monthName=now.toLocaleString([],{month:"long",year:"numeric"});
   html+=`<div class="card" style="margin:16px 0"><div style="font-weight:700;margin-bottom:8px">Calendar · ${monthName}</div><div class="cal">`
-    +["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="muted" style="min-height:auto">${d}</div>`).join("");
+    +["Mon","Tue","Wed","Thu","Fri","Sat","Sun","Week"].map(d=>`<div class="muted" style="min-height:auto">${d}</div>`).join("");
   const offset=(new Date(mStart).getDay()+6)%7;
   for(let i=0;i<offset;i++)html+="<div></div>";
+  let weekTrades=[];
+  const flushWeek=()=>{const w=weekTrades.filter(t=>t.status==="win").length,l=weekTrades.filter(t=>t.status==="loss").length;
+    const nr=weekTrades.reduce((a,t)=>a+(t.resultR||0),0);
+    html+=`<div class="${nr>0?"win":nr<0?"loss":""}"><b>Week</b><br>${weekTrades.length?`${nr>=0?"+":""}${nr.toFixed(2)}R<br>${weekTrades.length} trades`:"·"}</div>`;weekTrades=[];};
   for(let i=0;i<mDays;i++){const dayStart=mStart+i*864e5,dayEnd=dayStart+864e5;
     const dc=trades.filter(t=>t.closedAt>=dayStart&&t.closedAt<dayEnd);
     const w=dc.filter(t=>t.status==="win").length,l=dc.filter(t=>t.status==="loss").length,b=dc.filter(t=>t.status==="be").length;
     const nr=dc.reduce((a,t)=>a+(t.resultR||0),0);
     const cls=w&&!l?"win":l&&!w?"loss":dc.length?"be":"";
     const isToday=new Date(dayStart).toDateString()===now.toDateString();
-    html+=`<div class="${cls} ${isToday?"today":""}"><b>${i+1}</b><br>${dc.length?`${w}W ${l}L${b?" "+b+"BE":""}<br>${nr>=0?"+":""}${nr.toFixed(2)}R`:"·"}</div>`;}
+    html+=`<div class="${cls} ${isToday?"today":""}"><b>${i+1}</b><br>${dc.length?`${w}W ${l}L${b?" "+b+"BE":""}<br>${nr>=0?"+":""}${nr.toFixed(2)}R`:"·"}</div>`;
+    weekTrades.push(...dc);
+    if((offset+i)%7===6)flushWeek();}
+  if((offset+mDays)%7!==0){for(let i=0;i<7-(offset+mDays)%7;i++)html+="<div></div>";flushWeek();}
   html+="</div></div>";
   const monthClosed=trades.filter(t=>t.closedAt&&t.closedAt>=mStart).sort((a,b)=>b.closedAt-a.closedAt);
   html+='<div style="margin:8px 0 4px;font-weight:700">Closed trades by date</div>';
@@ -549,14 +567,27 @@ function setup(m,session){
 function render(){
   const list=MARKETS.map(m=>DATA[m.id]).filter(Boolean);
   const best=list.slice().sort((a,b)=>Math.abs(b.score)-Math.abs(a.score))[0];
-  document.getElementById("cards").innerHTML=list.map(m=>`
-   <div class="card ${best&&m.id===best.id?"best":""}">
-     <div class="muted">${m.name} · ${m.label} · ${isOpenAt(new Date())?'<b style="color:var(--green)">● OPEN</b>':'<b style="color:var(--red)">● CLOSED</b>'} ${best&&m.id===best.id?"· ⭐ Best setup now":""}</div>
-     <div class="price">${fmt(m.price,m.dec)}</div>
-     <div style="color:${m.change>=0?"var(--green)":"var(--red)"}">${m.change>=0?"+":""}${m.change.toFixed(2)}% today</div>
-     <div class="sig ${m.signal.toLowerCase()}">${m.signal==="WATCH"?"⚪ WATCH":m.signal==="BUY"?"🟢 BUY":"🔴 SELL"} <small>${m.score>0?"+":""}${m.score}/100</small></div>
-     <div class="muted">${m.reads.map(r=>`${r.label} ${r.score>0?"▲":r.score<0?"▼":"—"}`).join(" · ")}</div>
-   </div>`).join("")||'<div class="card">Live data unavailable right now — retrying automatically.</div>';
+  document.getElementById("cards").innerHTML=list.map(m=>{
+   const ang=-90+ (Math.max(-100,Math.min(100,m.score))+100)/200*180;
+   const label=m.score>=65?"STRONG BUY":m.score>=45?"BUY":m.score<=-65?"STRONG SELL":m.score<=-45?"SELL":"NEUTRAL";
+   const sml=[["S","15m"],["M","1h"],["L","4h"]].map(([k,tf])=>{const r=m.reads.find(x=>x.label===tf);
+     return `<span style="margin:0 10px"><span class="dot" style="background:${r&&r.score>=0?"var(--green)":"var(--red)"}"></span>${k} <b style="color:${r&&r.score>=0?"var(--green)":"var(--red)"}">${r?(r.score>0?"+":"")+Math.round(r.score):"—"}</b></span>`}).join("");
+   return `<div class="card ${best&&m.id===best.id?"best":""}">
+     <div style="display:flex;justify-content:space-between;align-items:start">
+       <div><div style="font-size:24px;font-weight:800">${m.id==="gold"?"XAUUSD":"NAS100"}</div>
+       <div class="muted">${m.name} · ${m.label} · ${isOpenAt(new Date())?'<b style="color:var(--green)">● OPEN</b>':'<b style="color:var(--red)">● CLOSED</b>'}</div></div>
+       <div style="text-align:right"><div style="font-size:28px;font-weight:800;color:${m.score>=0?"var(--green)":"var(--red)"}">${m.score>0?"+":""}${Math.round(m.score)}</div>
+       <div class="muted">${fmt(m.price,m.dec)} · ${m.change>=0?"+":""}${m.change.toFixed(2)}%</div></div></div>
+     <svg viewBox="0 0 200 115" style="width:100%;max-width:320px;display:block;margin:6px auto 0">
+       <defs><linearGradient id="gg${m.id}" x1="0" x2="1"><stop offset="0" stop-color="#ff5c5c"/><stop offset=".5" stop-color="#3a4a42"/><stop offset="1" stop-color="#2ee06f"/></linearGradient></defs>
+       <path d="M20 105 A80 80 0 0 1 180 105" fill="none" stroke="url(#gg${m.id})" stroke-width="14" stroke-linecap="round" opacity=".85"/>
+       <g transform="rotate(${ang} 100 105)"><line x1="100" y1="105" x2="100" y2="42" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>
+       <circle cx="100" cy="105" r="6" fill="#fff"/>
+       <text x="100" y="88" text-anchor="middle" fill="var(--text)" font-size="15" font-weight="800" letter-spacing="3">${label}</text>
+     </svg>
+     <div style="text-align:center;border-top:1px solid var(--line);padding-top:10px">${sml}</div>
+     ${best&&m.id===best.id?'<div class="muted" style="text-align:center;margin-top:6px">⭐ Best setup now</div>':""}
+   </div>`}).join("")||'<div class="card">Live data unavailable right now — retrying automatically.</div>';
   document.getElementById("tabs").innerHTML=MARKETS.map(m=>
     `<button class="${m.id===current?"active":""}" onclick="selectMarket('${m.id}')">${m.name}</button>`).join("");
   const m=DATA[current]; if(!m)return;
