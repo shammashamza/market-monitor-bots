@@ -421,24 +421,31 @@ function renderResults(){
         bes=closed.filter(t=>t.status==="be").length;
   const decided=wins+losses, pct=decided?Math.round(wins/decided*100):0;
   const netR=closed.reduce((a,t)=>a+(t.resultR||0),0);
-  const running=trades.filter(t=>t.status==="running"||t.status==="pending");
+  const running=trades.filter(t=>(t.status==="running"||t.status==="pending")&&MARKETS.some(m=>m.id===t.market));
   let html=`<div class="grid" style="margin:10px 0">
     <div class="card"><div class="muted">✅ Wins</div><div class="price" style="color:var(--green)">${wins}</div></div>
     <div class="card"><div class="muted">❌ Losses</div><div class="price" style="color:var(--red)">${losses}</div></div>
     <div class="card"><div class="muted">🟡 Breakeven</div><div class="price" style="color:var(--gold)">${bes}</div></div>
     <div class="card"><div class="muted">Win rate</div><div class="price">${decided?pct+"%":"—"}</div>
       <div class="muted">Net ${netR>=0?"+":""}${netR.toFixed(2)}R · $${(netR*1).toFixed(2)} paper</div></div></div>`;
-  html+=Object.keys(STRATEGIES).map(id=>{const c=closed.filter(t=>(t.strategy||"trend")===id);
+  html+='<div style="margin:12px 0 4px;font-weight:700">By strategy</div>'+ACTIVE_STRATEGIES.map(id=>{const c=closed.filter(t=>(t.strategy||"trend")===id);
     const w=c.filter(t=>t.status==="win").length,l=c.filter(t=>t.status==="loss").length,b=c.filter(t=>t.status==="be").length;
     const nr=c.reduce((a,t)=>a+(t.resultR||0),0);
-    return `<div class="kv"><span>${STRATEGIES[id].name}</span><b>✅${w} ❌${l} 🟡${b} · ${w+l?Math.round(w/(w+l)*100)+"%":"—"} · ${nr>=0?"+":""}${nr.toFixed(2)}R</b></div>`}).join("");
+    return `<div class="kv"><span>${STRATEGIES[id].name}</span><b>${w}W · ${l}L · ${b}BE &nbsp; ${w+l?Math.round(w/(w+l)*100)+"%":"—"} &nbsp; <span style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</span></b></div>`}).join("");
+  html+='<div style="margin:16px 0 4px;font-weight:700">Open trades</div>';
   html+=running.length?running.map(t=>{const d=DATA[t.market];
     const r=d&&t.status==="running"?tradeR(t,d.price):0;
     const pctBar=Math.max(0,Math.min(100,(r+1)/((t.rr||1.67)+1)*100));
-    return `<div class="kv"><span>${t.status==="running"?"▶️ RUNNING":"⏳ PENDING"} · ${t.market.toUpperCase()} ${t.dir} · ${STRATEGIES[t.strategy||"trend"].name} · Grade ${t.grade}${t.be?" · 🛡️ breakeven set":""}</span>
-     <b>${t.status==="running"?(r>=0?"+":"")+r.toFixed(2)+"R":"entry "+fmt(t.entry,d?d.dec:2)}</b></div>
+    const dec=d?d.dec:2;
+    return `<div style="border:1px solid var(--border,#333);border-radius:12px;padding:12px;margin:8px 0">
+     <div class="kv" style="border:none;padding:0"><span><b>${t.market.toUpperCase()} ${t.dir}</b> · ${t.status==="running"?"Running":"Pending"}</span>
+     <b style="color:${r>=0?"var(--green)":"var(--red)"}">${t.status==="running"?(r>=0?"+":"")+r.toFixed(2)+"R":""}</b></div>
+     <div class="muted" style="margin:2px 0 8px">${STRATEGIES[t.strategy||"trend"].name} · Grade ${t.grade}${t.be?" · breakeven set":""}</div>
      <div class="pbar"><i style="width:${pctBar}%;background:${r>=0?"var(--green)":"var(--red)"}"></i></div>
-     <div class="muted">Entry ${fmt(t.entry,d?d.dec:2)} · SL ${fmt(t.sl,d?d.dec:2)} · TP ${fmt(t.tp,d?d.dec:2)} · 1:1 at ${fmt(t.dir==="LONG"?t.entry+Math.abs(t.entry-t.sl):t.entry-Math.abs(t.entry-t.sl),d?d.dec:2)}</div>`}).join("")
+     <div class="kv" style="border:none;padding:6px 0 0"><span class="muted">Entry</span><b>${fmt(t.entry,dec)}</b></div>
+     <div class="kv" style="border:none;padding:2px 0"><span class="muted">Stop-loss</span><b style="color:var(--red)">${fmt(t.sl,dec)}</b></div>
+     <div class="kv" style="border:none;padding:2px 0"><span class="muted">Take-profit</span><b style="color:var(--green)">${fmt(t.tp,dec)}</b></div>
+     </div>`}).join("")
     :'<p class="muted">No running or pending trades. A Grade A/A+ setup opens one automatically.</p>';
   // calendar: month grid or week strip
   const days=period==="month"?new Date(new Date().getFullYear(),new Date().getMonth()+1,0).getDate():period==="week"?7:1;
