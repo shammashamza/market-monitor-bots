@@ -167,7 +167,7 @@ const fmt=(v,d=2)=>Number(v).toLocaleString("en-US",{minimumFractionDigits:d,max
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 async function fetchMarket(m){
-  const sfx=[["15m","|15"],["1h","|60"],["4h","|240"]];
+  const sfx=[["1m","|1"],["3m","|3"],["5m","|5"],["15m","|15"],["1h","|60"],["4h","|240"]];
   let fields=["close","change","high","low"];
   sfx.forEach(([_,s])=>fields.push(`RSI${s}`,`EMA9${s}`,`EMA21${s}`,`MACD.macd${s}`,`MACD.signal${s}`,`ATR${s}`,`Recommend.All${s}`));
   const url="https://scanner.tradingview.com/symbol?symbol="+encodeURIComponent(m.symbol)+"&fields="+encodeURIComponent(fields.join(","));
@@ -178,38 +178,57 @@ async function fetchMarket(m){
     const rec=d["Recommend.All"+s]; if(rec!=null) score=score*0.8+rec*20;
     return {label,e9,e21,rsi,mh,atr:+d["ATR"+s],score:Math.round(score*10)/10};
   });
-  const score=clamp(Math.round((reads[2].score*0.4+reads[1].score*0.35+reads[0].score*0.15)*10)/10,-100,100);
+  const score=clamp(Math.round((reads[5].score*0.4+reads[4].score*0.35+reads[3].score*0.15)*10)/10,-100,100);
   return {...m,price,change:+d.change,high:+d.high,low:+d.low,reads,score,
           signal:score>=45?"BUY":score<=-45?"SELL":"WATCH"};
 }
+const STRATEGIES={
+ trend:{name:"📈 Trend A/A+",desc:"15m/1h/4h trend · pullback entry · SL 1.5×ATR(1h) · TP 2.5×ATR · max 2 trades/day",
+   tfs:["15m","1h","4h"],weights:{"15m":0.15,"1h":0.35,"4h":0.4},atrTf:"1h",zoneTf:"1h",slMult:1.5,tpMult:2.5,chartIv:"15",aScore:65,needAlign:3},
+ scalp1:{name:"⚡ Gold Scalp 1m",desc:"1m trigger + 5m confirm + 15m trend filter · entry at 1m EMA9 pullback · SL 1.2×ATR(5m) · TP 1.8×ATR · London/NY sessions only · spread-sensitive",
+   tfs:["1m","5m","15m"],weights:{"1m":0.5,"5m":0.3,"15m":0.2},atrTf:"5m",zoneTf:"1m",slMult:1.2,tpMult:1.8,chartIv:"1",aScore:60,needAlign:3},
+ scalp3:{name:"⚡ Gold Scalp 3m",desc:"3m chart · 1m/5m trigger-confirm + 15m/1h trend filter · entry at 1m EMA9 pullback · SL 1.2×ATR(5m) · TP 1.8×ATR · London/NY sessions only",
+   tfs:["1m","5m","15m","1h"],weights:{"1m":0.3,"5m":0.35,"15m":0.2,"1h":0.15},atrTf:"5m",zoneTf:"1m",slMult:1.2,tpMult:1.8,chartIv:"3",aScore:60,needAlign:3}
+,
+ runner:{name:"🏃 Trend Runner 3R",desc:"1h/4h trend runner · pullback entry at EMA zone · SL 1.5×ATR(1h) · TP 4.5×ATR = 3R · breakeven at 1R · max 2 trades/day · no entry before red-folder news",
+   tfs:["15m","1h","4h"],weights:{"15m":0.15,"1h":0.35,"4h":0.4},atrTf:"1h",zoneTf:"1h",slMult:1.5,tpMult:4.5,chartIv:"60",aScore:65,needAlign:3}};
+let strategy=localStorage.getItem("mmb-strategy")||"trend";
+if(!STRATEGIES[strategy])strategy="trend";
+function setStrategy(id){strategy=id;localStorage.setItem("mmb-strategy",id);refresh();}
 function plan(m){
-  const dir=m.score<0?"SHORT":"LONG";
-  const aligned=m.reads.filter(r=>(r.score<0)===(m.score<0)).length;
-  const grade=(Math.abs(m.score)>=75&&aligned===3)?"A+":(Math.abs(m.score)>=65&&aligned===3)?"A":(Math.abs(m.score)>=55&&aligned>=2)?"B":"C";
-  const atr=m.reads[1].atr, zone=(m.reads[1].e9+m.reads[1].e21)/2;
+  const st=STRATEGIES[strategy];
+  const reads=m.reads.filter(r=>st.tfs.includes(r.label));
+  const wsum=reads.reduce((a,r)=>a+(st.weights[r.label]||0),0)||1;
+  const score=clamp(Math.round(reads.reduce((a,r)=>a+r.score*(st.weights[r.label]||0),0)/wsum*10)/10,-100,100);
+  const dir=score<0?"SHORT":"LONG";
+  const aligned=reads.filter(r=>(r.score<0)===(score<0)).length;
+  const grade=(Math.abs(score)>=75&&aligned>=st.needAlign)?"A+":(Math.abs(score)>=st.aScore&&aligned>=st.needAlign)?"A":(Math.abs(score)>=55&&aligned>=2)?"B":"C";
+  const atrRead=m.reads.find(r=>r.label===st.atrTf), zoneRead=m.reads.find(r=>r.label===st.zoneTf);
+  const atr=atrRead?atrRead.atr:0;
+  const zone=strategy==="trend"?(zoneRead.e9+zoneRead.e21)/2:zoneRead.e9;
   const entry=dir==="SHORT"?Math.max(m.price,zone):Math.min(m.price,zone);
-  const sl=dir==="SHORT"?entry+1.5*atr:entry-1.5*atr;
-  const tp=dir==="SHORT"?entry-2.5*atr:entry+2.5*atr;
-  const riskDist=Math.abs(entry-sl), size=1/riskDist;
-  // Chart timeframe aligned to the signal: 4h = trend, 1h = setup, 15m = entry trigger
-  const tf=aligned===3?{iv:"15",label:"15m entry chart · 1h setup + 4h trend aligned"}
-        :aligned===2?{iv:"60",label:"1h setup chart · 4h trend filter"}
-        :{iv:"240",label:"4h trend chart · waiting for alignment"};
-  return {dir,aligned,grade,entry,sl,tp,size,riskDist,tpDist:Math.abs(tp-entry),tf,atr};
+  const sl=dir==="SHORT"?entry+st.slMult*atr:entry-st.slMult*atr;
+  const tp=dir==="SHORT"?entry-st.tpMult*atr:entry+st.tpMult*atr;
+  const riskDist=Math.abs(entry-sl), size=riskDist?1/riskDist:0;
+  const tf={iv:st.chartIv,label:st.name+" · "+st.tfs.join("/")+" · chart "+st.chartIv+"m"};
+  return {dir,aligned,grade,entry,sl,tp,size,riskDist,tpDist:Math.abs(tp-entry),tf,atr,score,reads,strategy,
+          rr:(st.tpMult/st.slMult),slMult:st.slMult,tpMult:st.tpMult,atrTf:st.atrTf,totalTf:reads.length};
 }
 function renderSignal(m){
   const pl=plan(m), live=(pl.grade==="A+"||pl.grade==="A");
   const cls=pl.dir==="LONG"?"buy":"sell";
   document.getElementById("signal").innerHTML=`
+   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${Object.keys(STRATEGIES).map(id=>`<button onclick="setStrategy('${id}')" style="flex:1 1 42%;padding:8px 4px;border-radius:8px;border:1px solid var(--border,#333);cursor:pointer;font-weight:${id===strategy?"800":"400"};background:${id===strategy?"var(--gold,#d4a017)":"transparent"};color:${id===strategy?"#111":"inherit"}">${STRATEGIES[id].name}</button>`).join("")}</div>
+   <div class="muted" style="margin-bottom:8px">${STRATEGIES[strategy].desc}</div>
    <div class="sig ${live?cls:"watch"}">${live?(pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT")+" · Grade "+pl.grade:"⚪ WAIT · Grade "+pl.grade+" — no trade (A/A+ only)"}</div>
-   <div class="muted">${m.name} · confidence ${m.score>0?"+":""}${m.score}/100 · ${pl.aligned}/3 timeframes aligned</div>
-   <div>${m.reads.map(r=>`<span class="chip" style="color:${r.score>0?"var(--green)":r.score<0?"var(--red)":"var(--muted)"}">${r.label} ${r.score>0?"▲ LONG":r.score<0?"▼ SHORT":"—"} ${r.score>0?"+":""}${r.score}</span>`).join("")}</div>
+   <div class="muted">${m.name} · ${STRATEGIES[strategy].name} confidence ${pl.score>0?"+":""}${pl.score}/100 · ${pl.aligned}/${pl.totalTf} timeframes aligned</div>
+   <div>${pl.reads.map(r=>`<span class="chip" style="color:${r.score>0?"var(--green)":r.score<0?"var(--red)":"var(--muted)"}">${r.label} ${r.score>0?"▲ LONG":r.score<0?"▼ SHORT":"—"} ${r.score>0?"+":""}${r.score}</span>`).join("")}</div>
    <div id="sessions"></div>
    <div id="tfcounter"></div>
    <div class="kv"><span>🎯 Entry ${live?"(pullback zone)":"(watch zone)"}</span><b>${fmt(pl.entry,m.dec)}</b></div>
-   <div class="kv"><span>🛑 Stop-loss (1.5×ATR)</span><b style="color:var(--red)">${fmt(pl.sl,m.dec)}</b></div>
-   <div class="kv"><span>✅ Take-profit (2.5×ATR)</span><b style="color:var(--green)">${fmt(pl.tp,m.dec)}</b></div>
-   <div class="kv"><span>Reward : risk</span><b>1.67 : 1</b></div>
+   <div class="kv"><span>🛑 Stop-loss (${pl.slMult}×ATR ${pl.atrTf})</span><b style="color:var(--red)">${fmt(pl.sl,m.dec)}</b></div>
+   <div class="kv"><span>✅ Take-profit (${pl.tpMult}×ATR ${pl.atrTf})</span><b style="color:var(--green)">${fmt(pl.tp,m.dec)}</b></div>
+   <div class="kv"><span>Reward : risk</span><b>${pl.rr.toFixed(2)} : 1</b></div>
    <div class="kv"><span>Risk per trade</span><b>1% = $1</b></div>
    <div class="kv"><span>Position size</span><b>${pl.size.toFixed(3)} units</b></div>
    <div class="kv"><span>SL / TP distance</span><b>${fmt(pl.riskDist,m.dec)} / ${fmt(pl.tpDist,m.dec)} pts</b></div>
@@ -280,12 +299,12 @@ function tickCounter(){
      <div id="tfbar"><i style="width:0%"></i></div>
      <div class="muted">Candle countdown resumes at market open (${nx?nx.toLocaleString([],{weekday:"short",hour:"2-digit",minute:"2-digit",hour12:false}):"—"} your time). No counting during closed hours.</div>`;
     return;}
-  const secs={"15":900,"60":3600,"240":14400}[pl.tf.iv];
+  const secs={"1":60,"3":180,"5":300,"15":900,"60":3600,"240":14400}[pl.tf.iv];
   const left=tfLeft(secs), pct=Math.round((1-left/secs)*100);
-  el.innerHTML=`<div class="muted">⏱ ${pl.tf.iv==="15"?"15m":pl.tf.iv==="60"?"1h":"4h"} candle closes in</div>
+  el.innerHTML=`<div class="muted">⏱ ${pl.tf.iv}m candle closes in</div>
    <div class="big">${fmtLeft(left)}</div>
    <div id="tfbar"><i style="width:${pct}%"></i></div>
-   <div class="muted">15m ${fmtLeft(tfLeft(900))} · 1h ${fmtLeft(tfLeft(3600))} · 4h ${fmtLeft(tfLeft(14400))} — signal re-checks at candle close</div>`;
+   <div class="muted">${pl.reads.map(r=>r.label+" "+fmtLeft(tfLeft({"1m":60,"3m":180,"5m":300,"15m":900,"1h":3600,"4h":14400}[r.label]))).join(" · ")} — signal re-checks at candle close</div>`;
 }
 setInterval(()=>{tickCounter();tickSessions();},1000);
 // ---- Paper trade lifecycle: pending -> running -> 1:1 breakeven -> TP/SL result ----
@@ -393,7 +412,7 @@ function renderResults(){
 function checkAPlus(){
   for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;const pl=plan(d);
     if((pl.grade!=="A+"&&pl.grade!=="A")||!isOpenAt(new Date()))continue;
-    const sig=m.id+pl.grade+pl.dir+Math.round(pl.entry);
+    const sig=strategy+m.id+pl.grade+pl.dir+Math.round(pl.entry);
     if(localStorage.getItem("mmb-aplus-shown")===sig)continue;
     localStorage.setItem("mmb-aplus-shown",sig);
     showAPlus(d,pl);return;}
@@ -420,15 +439,15 @@ function showAPlus(m,pl){
 function closeAPlus(id){document.getElementById("aplus").style.display="none";
   if(id){selectMarket(id);document.getElementById("tv").scrollIntoView({behavior:"smooth"});}}
 function setup(m,session){
-  const {dir,aligned,grade,entry,sl,tp,size}=plan(m);
+  const pl2=plan(m);const {dir,aligned,grade,entry,sl,tp,size}=pl2;
   if(grade!=="A+"&&grade!=="A")return `<div class="kv"><span><b>${session}</b></span><span class="watch">Grade ${grade} — no trade (A/A+ only)</span></div>
-    <p class="muted">Confidence ${m.score>0?"+":""}${m.score}/100, ${aligned}/3 timeframes aligned. Waiting is the trade.</p>`;
+    <p class="muted">Confidence ${pl2.score>0?"+":""}${pl2.score}/100, ${aligned}/${pl2.totalTf} timeframes aligned. Waiting is the trade.</p>`;
   return `<div class="kv"><span><b>${session}</b></span><span class="${dir==="LONG"?"buy":"sell"}">Grade ${grade} ${dir}</span></div>
    <div class="kv"><span>Entry (pullback)</span><b>${fmt(entry,m.dec)}</b></div>
    <div class="kv"><span>Stop-loss</span><b>${fmt(sl,m.dec)}</b></div>
    <div class="kv"><span>Take-profit</span><b>${fmt(tp,m.dec)}</b></div>
-   <div class="kv"><span>Reward:risk · size @1% risk</span><b>1.67 · ${size.toFixed(3)} units</b></div>
-   <p class="muted">${aligned}/3 timeframes aligned ${dir==="SHORT"?"down":"up"}, 1h RSI ${m.reads[1].rsi.toFixed(0)}. Invalidated beyond stop-loss.</p>`;
+   <div class="kv"><span>Reward:risk · size @1% risk</span><b>${pl2.rr.toFixed(2)} · ${size.toFixed(3)} units</b></div>
+   <p class="muted">${aligned}/${pl2.totalTf} timeframes aligned ${dir==="SHORT"?"down":"up"}, 1h RSI ${m.reads.find(r=>r.label==="1h").rsi.toFixed(0)}. Invalidated beyond stop-loss.</p>`;
 }
 function render(){
   const list=MARKETS.map(m=>DATA[m.id]).filter(Boolean);
