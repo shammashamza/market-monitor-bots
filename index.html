@@ -359,7 +359,9 @@ function updateTrades(){
   if(!isOpenAt(new Date()))return;
   let trades=getTrades(),changed=false;
   for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;
-   for(const stratId of ACTIVE_STRATEGIES){
+   // Track open trades from removed (legacy) strategies to TP/SL/BE too; only the selected active strategy opens new ones.
+   const stratIds=[...new Set([...ACTIVE_STRATEGIES,...trades.filter(t=>t.market===m.id&&(t.status==="pending"||t.status==="running")).map(t=>t.strategy||"trend")])];
+   for(const stratId of stratIds){
     if((stratId==="scalp1"||stratId==="scalp3")&&m.id!=="gold")continue;
     if(stratId==="indexvwap"&&m.id==="gold")continue;
     if(stratId==="smc"&&m.id!=="us100")continue;
@@ -421,7 +423,10 @@ function renderResults(){
         bes=closed.filter(t=>t.status==="be").length;
   const decided=wins+losses, pct=decided?Math.round(wins/decided*100):0;
   const netR=closed.reduce((a,t)=>a+(t.resultR||0),0);
-  const running=trades.filter(t=>(t.status==="running"||t.status==="pending")&&MARKETS.some(m=>m.id===t.market));
+  const runningAll=trades.filter(t=>(t.status==="running"||t.status==="pending")&&MARKETS.some(m=>m.id===t.market));
+  const running=runningAll.filter(t=>ACTIVE_STRATEGIES.includes(t.strategy||"trend"));
+  const legacyOpen=runningAll.filter(t=>!ACTIVE_STRATEGIES.includes(t.strategy||"trend"));
+  const legacyClosed=closed.filter(t=>!ACTIVE_STRATEGIES.includes(t.strategy||"trend"));
   let html=`<div class="grid" style="margin:10px 0">
     <div class="card"><div class="muted">✅ Wins</div><div class="price" style="color:var(--green)">${wins}</div></div>
     <div class="card"><div class="muted">❌ Losses</div><div class="price" style="color:var(--red)">${losses}</div></div>
@@ -432,6 +437,9 @@ function renderResults(){
     const w=c.filter(t=>t.status==="win").length,l=c.filter(t=>t.status==="loss").length,b=c.filter(t=>t.status==="be").length;
     const nr=c.reduce((a,t)=>a+(t.resultR||0),0);
     return `<div class="kv"><span>${STRATEGIES[id].name}</span><b>${w}W · ${l}L · ${b}BE &nbsp; ${w+l?Math.round(w/(w+l)*100)+"%":"—"} &nbsp; <span style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</span></b></div>`}).join("");
+  if(legacyClosed.length){const w=legacyClosed.filter(t=>t.status==="win").length,l=legacyClosed.filter(t=>t.status==="loss").length,b=legacyClosed.filter(t=>t.status==="be").length;
+    const nr=legacyClosed.reduce((a,t)=>a+(t.resultR||0),0);
+    html+=`<div class="kv"><span class="muted">Legacy (removed strategies)</span><b>${w}W · ${l}L · ${b}BE &nbsp; <span style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</span></b></div>`;}
   html+='<div style="margin:16px 0 4px;font-weight:700">Open trades</div>';
   html+=running.length?running.map(t=>{const d=DATA[t.market];
     const r=d&&t.status==="running"?tradeR(t,d.price):0;
@@ -447,6 +455,9 @@ function renderResults(){
      <div class="kv" style="border:none;padding:2px 0"><span class="muted">Take-profit</span><b style="color:var(--green)">${fmt(t.tp,dec)}</b></div>
      </div>`}).join("")
     :'<p class="muted">No running or pending trades. A Grade A/A+ setup opens one automatically.</p>';
+  if(legacyOpen.length)html+=legacyOpen.map(t=>{const d=DATA[t.market];
+    const r=d&&t.status==="running"?tradeR(t,d.price):0;
+    return `<p class="muted" style="margin:6px 0">Legacy · ${t.market.toUpperCase()} ${t.dir} · ${STRATEGIES[t.strategy||"trend"].name} · ${t.status==="running"?"Running "+(r>=0?"+":"")+r.toFixed(2)+"R":"Pending"} — removed strategy, closes at TP/SL, no new trades.</p>`}).join("");
   // calendar: month grid or week strip
   const days=period==="month"?new Date(new Date().getFullYear(),new Date().getMonth()+1,0).getDate():period==="week"?7:1;
   if(days>1){html+='<div class="cal">'+["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="muted" style="min-height:auto">${d}</div>`).join("");
