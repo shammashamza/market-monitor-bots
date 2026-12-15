@@ -118,7 +118,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 <b>3. Protect</b> — stop-loss 1.5×ATR, take-profit 2.5×ATR (1.67 reward:risk), position sized to risk 1% per trade, max 2 trades a day per market.</p></section>
 
 <footer>
-<b>Risk disclaimer:</b> Trading Gold, indices and CFDs carries a high risk of loss and you may lose part or all of your capital. No bot can guarantee profit; past or paper performance does not guarantee future results. This site is an educational market monitor with paper trading only — not financial advice, and it never asks for your broker password or API keys. Live prices: OANDA XAU/USD, US100 and S&P 500 via TradingView.
+<b>Risk disclaimer:</b> Trading Gold, indices and CFDs carries a high risk of loss and you may lose part or all of your capital. No bot can guarantee profit; past or paper performance does not guarantee future results. This site is an educational market monitor with paper trading only — not financial advice, and it never asks for your broker password or API keys. Live prices: OANDA XAU/USD and US100 via TradingView.
 </footer>
 </div>
 <div id="aplus" role="dialog" aria-modal="true"><div class="box" id="aplusBox"></div></div>
@@ -127,7 +127,6 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 const MARKETS=[
  {id:"gold",name:"Gold",label:"XAU/USD",symbol:"OANDA:XAUUSD",bot:"Gold Intelligence Bot",dec:2},
  {id:"us100",name:"US100",label:"Nasdaq 100",symbol:"FOREXCOM:NAS100",bot:"US100 Intelligence Bot",dec:0},
- {id:"spx",name:"S&P 500",label:"SPX",symbol:"SP:SPX",bot:"S&P 500 Intelligence Bot",dec:0},
 ];
 let current="gold", DATA={};
 function curTheme(){return document.documentElement.dataset.theme||"dark";}
