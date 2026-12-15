@@ -598,7 +598,7 @@ function render(){
        <div class="muted">${m.name} · ${m.label} · ${isOpenAt(new Date())?'<b style="color:var(--green)">● OPEN</b>':'<b style="color:var(--red)">● CLOSED</b>'}</div></div>
        <div style="text-align:right"><div style="font-size:28px;font-weight:800;color:${m.score>=0?"var(--green)":"var(--red)"}">${m.score>0?"+":""}${Math.round(m.score)}</div>
        <div class="muted">${fmt(m.price,m.dec)} · ${m.change>=0?"+":""}${m.change.toFixed(2)}%</div></div></div>
-     <svg viewBox="0 0 200 115" style="width:100%;max-width:320px;display:block;margin:6px auto 0">
+     <svg viewBox="0 0 200 115" style="width:260px;height:150px;display:block;margin:6px auto 0">
        <defs><linearGradient id="gg${m.id}" x1="0" x2="1"><stop offset="0" stop-color="#ff5c5c"/><stop offset=".5" stop-color="#3a4a42"/><stop offset="1" stop-color="#2ee06f"/></linearGradient></defs>
        <path d="M20 105 A80 80 0 0 1 180 105" fill="none" stroke="url(#gg${m.id})" stroke-width="14" stroke-linecap="round" opacity=".85"/>
        <g transform="rotate(${ang} 100 105)"><line x1="100" y1="105" x2="100" y2="42" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>
