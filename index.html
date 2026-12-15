@@ -89,6 +89,10 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
   <section class="card"><h2>AI Market Monitor</h2><div id="monitor">Loading…</div></section>
   <section class="card"><h2>Session setups</h2><div id="setups">Loading…</div></section>
 </div>
+<section class="card" style="margin:14px 0"><h2>🗞️ High-impact news events</h2>
+<div id="newsEvents">Loading economic calendar…</div>
+<p class="muted">USD high-impact events move Gold &amp; US100 most. A pop-up with sound &amp; vibration fires 30 minutes before each one while the app is open. Avoid opening new trades right before these releases.</p>
+<div id="tvCalendar"></div></section>
 
 <section class="card" style="margin:14px 0"><h2>Trade status &amp; results</h2>
 <div class="tabs" id="periodTabs"></div>
@@ -481,6 +485,77 @@ async function refresh(){
 refresh();chart();setInterval(refresh,60000);
 if(new URLSearchParams(location.search).get("test")==="aplus")
   setTimeout(()=>{const m=DATA[current];if(m)showAPlus(m,plan(m));},2500);
+
+// ---- High-impact news: list + 30-min pop-up ----
+let NEWS=[];
+async function loadNews(){
+  const src="https://nfs.faireconomy.media/ff_calendar_thisweek.json";
+  let data=null;
+  for(const url of ["https://api.allorigins.win/raw?url="+encodeURIComponent(src),src]){
+    try{const r=await fetch(url);if(r.ok){data=await r.json();break;}}catch(e){}
+  }
+  const el=document.getElementById("newsEvents");
+  if(!Array.isArray(data)){if(el)el.innerHTML='<p class="muted">Calendar feed unavailable right now — see the TradingView calendar below.</p>';return;}
+  const now=Date.now();
+  NEWS=data.filter(e=>e.impact==="High"&&e.country==="USD"&&new Date(e.date).getTime()>now-3600e3)
+           .sort((a,b)=>new Date(a.date)-new Date(b.date));
+  renderNews();checkNewsPopup();
+}
+function renderNews(){
+  const el=document.getElementById("newsEvents");if(!el)return;
+  const now=Date.now();
+  const upcoming=NEWS.filter(e=>new Date(e.date).getTime()>now).slice(0,8);
+  if(!upcoming.length){el.innerHTML='<p class="muted">No upcoming USD high-impact events this week.</p>';return;}
+  el.innerHTML=upcoming.map(e=>{
+    const t=new Date(e.date),mins=Math.round((t-now)/60000);
+    const when=t.toLocaleString([],{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hour12:false});
+    const cd=mins<60?`in ${mins} min`:mins<1440?`in ${Math.floor(mins/60)}h ${mins%60}m`:`in ${Math.floor(mins/1440)}d`;
+    const hot=mins<=30?' style="color:var(--red);font-weight:700"':"";
+    return `<div class="kv"><span>🔴 ${e.title} <span class="muted">(${e.country})</span></span><b${hot}>${when} · ${cd}</b></div>
+      <div class="muted" style="margin:-4px 0 6px">Forecast ${e.forecast||"—"} · Previous ${e.previous||"—"}</div>`;
+  }).join("");
+}
+function showNewsPopup(e,mins){
+  document.getElementById("aplusBox").innerHTML=`
+   <div class="big">🗞️ HIGH-IMPACT NEWS</div>
+   <div class="sig sell" style="font-size:22px">${e.title} (${e.country})</div>
+   <div class="kv"><span>⏰ Starts in</span><b>${mins} minutes</b></div>
+   <div class="kv"><span>🕐 Time</span><b>${new Date(e.date).toLocaleString([],{hour:"2-digit",minute:"2-digit",hour12:false})}</b></div>
+   <div class="kv"><span>Forecast · Previous</span><b>${e.forecast||"—"} · ${e.previous||"—"}</b></div>
+   <p class="muted">Expect sharp Gold &amp; US100 moves and wider spreads. Consider waiting until after the release before opening new trades, or move stops to breakeven.</p>
+   <p><button class="cta" style="width:100%" onclick="closeAPlus()">Got it</button></p>`;
+  document.getElementById("aplus").style.display="flex";
+  playAlertSound();
+  if(window.Notification&&Notification.permission==="granted")
+    new Notification("🗞️ High-impact news in "+mins+" min",{body:e.title+" ("+e.country+")"});
+}
+function checkNewsPopup(){
+  const now=Date.now();
+  for(const e of NEWS){
+    const mins=Math.round((new Date(e.date).getTime()-now)/60000);
+    if(mins>0&&mins<=30){
+      const key="mmb-news-"+e.date+"-"+e.title;
+      if(localStorage.getItem(key))continue;
+      localStorage.setItem(key,"1");
+      showNewsPopup(e,mins);return;
+    }
+  }
+}
+function loadTVCalendar(){
+  const host=document.getElementById("tvCalendar");if(!host||host.dataset.done)return;host.dataset.done="1";
+  const wrap=document.createElement("div");wrap.className="tradingview-widget-container";
+  const inner=document.createElement("div");inner.className="tradingview-widget-container__widget";wrap.appendChild(inner);
+  const sc=document.createElement("script");sc.async=true;
+  sc.src="https://s3.tradingview.com/external-embedding/embed-widget-events.js";
+  sc.textContent=JSON.stringify({colorTheme:curTheme(),isTransparent:true,width:"100%",height:420,locale:"en",importanceFilter:"0,1",countryFilter:"us"});
+  wrap.appendChild(sc);host.appendChild(wrap);
+}
+loadNews();loadTVCalendar();
+setInterval(()=>{renderNews();checkNewsPopup();},60000);
+setInterval(loadNews,30*60000);
+if(new URLSearchParams(location.search).get("test")==="news")
+  setTimeout(()=>showNewsPopup({title:"Core CPI m/m",country:"USD",date:new Date(Date.now()+30*60000).toISOString(),forecast:"0.3%",previous:"0.2%"},30),2500);
+
 </script>
 </body>
 </html>
