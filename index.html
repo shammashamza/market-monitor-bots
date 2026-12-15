@@ -433,10 +433,12 @@ function renderResults(){
     <div class="card"><div class="muted">🟡 Breakeven</div><div class="price" style="color:var(--gold)">${bes}</div></div>
     <div class="card"><div class="muted">Win rate</div><div class="price">${decided?pct+"%":"—"}</div>
       <div class="muted">Net ${netR>=0?"+":""}${netR.toFixed(2)}R · $${(netR*1).toFixed(2)} paper</div></div></div>`;
-  html+='<div style="margin:12px 0 4px;font-weight:700">By strategy</div>'+ACTIVE_STRATEGIES.map(id=>{const c=closed.filter(t=>(t.strategy||"trend")===id);
+  html+='<div style="margin:12px 0 4px;font-weight:700">By strategy</div><div class="grid" style="margin:8px 0">'+ACTIVE_STRATEGIES.map(id=>{const c=closed.filter(t=>(t.strategy||"trend")===id);
     const w=c.filter(t=>t.status==="win").length,l=c.filter(t=>t.status==="loss").length,b=c.filter(t=>t.status==="be").length;
     const nr=c.reduce((a,t)=>a+(t.resultR||0),0);
-    return `<div class="kv"><span>${STRATEGIES[id].name}</span><b>${w}W · ${l}L · ${b}BE &nbsp; ${w+l?Math.round(w/(w+l)*100)+"%":"—"} &nbsp; <span style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</span></b></div>`}).join("");
+    return `<div class="card"><div class="muted">${STRATEGIES[id].name}</div>
+      <div class="price" style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</div>
+      <div class="muted">${w}W · ${l}L · ${b}BE · ${w+l?Math.round(w/(w+l)*100)+"% win":"no trades"}</div></div>`}).join("")+'</div>';
   if(legacyClosed.length){const w=legacyClosed.filter(t=>t.status==="win").length,l=legacyClosed.filter(t=>t.status==="loss").length,b=legacyClosed.filter(t=>t.status==="be").length;
     const nr=legacyClosed.reduce((a,t)=>a+(t.resultR||0),0);
     html+=`<div class="kv"><span class="muted">Legacy (removed strategies)</span><b>${w}W · ${l}L · ${b}BE &nbsp; <span style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</span></b></div>`;}
@@ -461,14 +463,14 @@ function renderResults(){
   // calendar: month grid or week strip
   const days=period==="month"?new Date(new Date().getFullYear(),new Date().getMonth()+1,0).getDate():period==="week"?7:1;
   if(days>1){html+='<div class="cal">'+["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="muted" style="min-height:auto">${d}</div>`).join("");
-    const first=new Date(start);let offset=period==="month"?(first.getDay()+6)%7:0;
+    const first=new Date(start);let offset=period==="week"?0:(first.getDay()+6)%7;
     for(let i=0;i<offset;i++)html+="<div></div>";
     for(let i=0;i<days;i++){const dayStart=start+i*864e5,dayEnd=dayStart+864e5;
       const dc=trades.filter(t=>t.closedAt>=dayStart&&t.closedAt<dayEnd);
       const w=dc.filter(t=>t.status==="win").length,l=dc.filter(t=>t.status==="loss").length,b=dc.filter(t=>t.status==="be").length;
       const cls=w&&!l?"win":l&&!w?"loss":dc.length?"be":"";
       const isToday=new Date(dayStart).toDateString()===new Date().toDateString();
-      html+=`<div class="${cls} ${isToday?"today":""}"><b>${new Date(dayStart).getDate()}</b><br>${dc.length?`✅${w} ❌${l}${b?" 🟡"+b:""}`:"·"}</div>`;}
+      html+=`<div class="${cls} ${isToday?"today":""}"><b>${new Date(dayStart).getDate()}</b><br>${dc.length?`${w}W ${l}L${b?" "+b+"BE":""}`:"·"}</div>`;}
     html+="</div>";}
   html+=closed.length?closed.slice().reverse().map(t=>{const d=DATA[t.market];
     return `<div class="kv"><span>${t.status==="win"?"✅ WIN":t.status==="be"?"🟡 BE":"❌ LOSS"} · ${t.market.toUpperCase()} ${t.dir} · ${STRATEGIES[t.strategy||"trend"].name} · ${new Date(t.closedAt).toLocaleString([],{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hour12:false})}</span>
