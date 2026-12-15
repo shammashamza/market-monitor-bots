@@ -661,7 +661,7 @@ let NEWS=[];
 async function loadNews(){
   const src="https://nfs.faireconomy.media/ff_calendar_thisweek.json";
   let data=null;
-  for(const url of ["news.json?v="+Math.floor(Date.now()/1800e3),"https://api.allorigins.win/raw?url="+encodeURIComponent(src),src]){
+  for(const url of ["news.json?v="+Math.floor(Date.now()/60e3),"https://api.allorigins.win/raw?url="+encodeURIComponent(src),src]){
     try{const r=await fetch(url);if(r.ok){data=await r.json();break;}}catch(e){}
   }
   const el=document.getElementById("newsEvents");
@@ -677,7 +677,7 @@ function renderNews(){
   const today=new Date().toDateString();
   const upcoming=NEWS.filter(e=>new Date(e.date).toDateString()===today);
   if(!upcoming.length){el.innerHTML='<p class="muted">No 🔴/🟠 USD news today. Quiet day for Gold &amp; US100.</p>';return;}
-  const head=`<div style="display:grid;grid-template-columns:52px 44px 1fr auto;gap:8px;padding:8px 4px;border-bottom:1px solid var(--border,#333);font-size:12px;text-transform:uppercase;letter-spacing:.05em" class="muted"><span>Time</span><span>Cur.</span><span>Event</span><span>Forecast · Prev.</span></div>`;
+  const head=`<div style="display:grid;grid-template-columns:52px 44px 1fr auto;gap:8px;padding:8px 4px;border-bottom:1px solid var(--border,#333);font-size:12px;text-transform:uppercase;letter-spacing:.05em" class="muted"><span>Time</span><span>Cur.</span><span>Event</span><span>Actual · Forecast · Prev.</span></div>`;
   el.innerHTML=head+upcoming.map(e=>{
     const t=new Date(e.date),mins=Math.round((t-now)/60000);
     const time=t.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false});
@@ -690,7 +690,7 @@ function renderNews(){
       <span><b>${time}</b><br><small class="muted"${hot}>${cd}</small></span>
       <span>🇺🇸 ${e.country}</span>
       <span>${dots} ${e.title}</span>
-      <span style="text-align:right"><b>${e.forecast||"—"}</b> <span class="muted">· ${e.previous||"—"}</span></span>
+      <span style="text-align:right">${e.actual?`<b style="color:${parseFloat(e.actual)>=parseFloat(e.forecast||0)?"var(--green)":"var(--red)"}">${e.actual}</b>`:'<b class="muted">—</b>'} <span class="muted">· ${e.forecast||"—"} · ${e.previous||"—"}</span></span>
     </div>`;
   }).join("");
 }
@@ -731,7 +731,7 @@ function checkNewsPopup(){
   }
 }
 loadNews();
-setInterval(()=>{renderNews();checkNewsPopup();},60000);
+setInterval(()=>{loadNews();},60000);
 setInterval(loadNews,30*60000);
 if(new URLSearchParams(location.search).get("test")==="news")
   setTimeout(()=>showNewsPopup({title:"Core CPI m/m",country:"USD",date:new Date(Date.now()+30*60000).toISOString(),forecast:"0.3%",previous:"0.2%"},30),2500);
