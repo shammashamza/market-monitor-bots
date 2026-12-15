@@ -433,7 +433,7 @@ function renderResults(){
     <div class="card"><div class="muted">🟡 Breakeven</div><div class="price" style="color:var(--gold)">${bes}</div></div>
     <div class="card"><div class="muted">Win rate</div><div class="price">${decided?pct+"%":"—"}</div>
       <div class="muted">Net ${netR>=0?"+":""}${netR.toFixed(2)}R · $${(netR*1).toFixed(2)} paper</div></div></div>`;
-  html+='<div style="margin:12px 0 4px;font-weight:700">By strategy</div><div class="grid" style="margin:8px 0">'+ACTIVE_STRATEGIES.map(id=>{const c=closed.filter(t=>(t.strategy||"trend")===id);
+  html+='<div style="margin:12px 0 4px;font-weight:700">By strategy · overall</div><div class="grid" style="margin:8px 0">'+ACTIVE_STRATEGIES.map(id=>{const c=trades.filter(t=>t.closedAt&&(t.strategy||"trend")===id);
     const w=c.filter(t=>t.status==="win").length,l=c.filter(t=>t.status==="loss").length,b=c.filter(t=>t.status==="be").length;
     const nr=c.reduce((a,t)=>a+(t.resultR||0),0);
     return `<div class="card"><div class="muted">${STRATEGIES[id].name}</div>
