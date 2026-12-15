@@ -380,6 +380,11 @@ function updateTrades(){
     if(!open)continue;
     const price=d.price;
     if(open.status==="pending"){
+      // Invalid pending setup: price ran to TP without entry, direction flipped, or grade lost -> remove from open trades
+      const plNow=ACTIVE_STRATEGIES.includes(stratId)?plan(d,stratId):null;
+      const ranAway=open.dir==="LONG"?price>=open.tp:price<=open.tp;
+      if(ranAway||(plNow&&(plNow.dir!==open.dir||plNow.grade==="C"))){
+        open.status="expired";open.expiredAt=Date.now();changed=true;continue;}
       const hit=open.dir==="LONG"?price<=open.entry:price>=open.entry;
       if(hit){open.status="running";open.activatedAt=Date.now();changed=true;
         showPopup("▶️ TRADE RUNNING",d,open,"Entry reached — trade is live.");}}
