@@ -540,16 +540,24 @@ function showNewsPopup(e,mins){
 }
 function checkNewsPopup(){
   const now=Date.now();
+  // group red-folder events by release time: ONE pop-up per stage per time slot
+  const slots={};
   for(const e of NEWS){
     if(e.impact!=="High")continue;
-    const mins=Math.round((new Date(e.date).getTime()-now)/60000);
+    (slots[e.date]=slots[e.date]||[]).push(e);
+  }
+  for(const date of Object.keys(slots)){
+    const mins=Math.round((new Date(date).getTime()-now)/60000);
     const stage=mins>15&&mins<=30?30:mins>5&&mins<=15?15:mins>0&&mins<=5?5:0;
-    if(stage){
-      const key="mmb-news-"+stage+"-"+e.date+"-"+e.title;
-      if(localStorage.getItem(key))continue;
-      localStorage.setItem(key,"1");
-      showNewsPopup(e,mins);return;
-    }
+    if(!stage)continue;
+    const key="mmb-news-"+stage+"-"+date;
+    if(localStorage.getItem(key))continue;
+    localStorage.setItem(key,"1");
+    const evs=slots[date];
+    showNewsPopup({title:evs.map(e=>e.title).join(" + "),country:"USD",date:date,
+      forecast:evs.map(e=>e.forecast||"—").join(" / "),
+      previous:evs.map(e=>e.previous||"—").join(" / ")},mins);
+    return;
   }
 }
 loadNews();
