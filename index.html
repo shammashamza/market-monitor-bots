@@ -457,7 +457,7 @@ function renderResults(){
   const running=runningAll.filter(t=>ACTIVE_STRATEGIES.includes(t.strategy||"trend"));
   const legacyOpen=runningAll.filter(t=>!ACTIVE_STRATEGIES.includes(t.strategy||"trend"));
   const legacyClosed=trades.filter(t=>t.closedAt&&!ACTIVE_STRATEGIES.includes(t.strategy||"trend"));
-  let html=`<div class="grid" style="margin:10px 0">
+  let statsHtml=`<div class="grid" style="margin:10px 0">
     <div class="card"><div class="muted">✅ Wins</div><div class="price" style="color:var(--green)">${wins}</div></div>
     <div class="card"><div class="muted">❌ Losses</div><div class="price" style="color:var(--red)">${losses}</div></div>
     <div class="card"><div class="muted">🟡 Breakeven</div><div class="price" style="color:var(--gold)">${bes}</div></div>
@@ -467,14 +467,14 @@ function renderResults(){
   const worstT=closed.slice().sort((a,b)=>(a.resultR||0)-(b.resultR||0))[0];
   const durs=closed.filter(t=>t.activatedAt&&t.closedAt).map(t=>(t.closedAt-t.activatedAt)/60000);
   const avgDur=durs.length?Math.round(durs.reduce((a,b)=>a+b,0)/durs.length):0;
-  html+=`<div class="grid" style="margin:10px 0">
+  statsHtml+=`<div class="grid" style="margin:10px 0">
     <div class="card"><div class="muted">Total trades</div><div class="price">${closed.length}</div></div>
     <div class="card"><div class="muted">Win rate</div><div class="price" style="color:var(--green)">${decided?pct+"%":"—"}</div></div>
     <div class="card"><div class="muted">Avg duration</div><div class="price">${avgDur?Math.floor(avgDur/60)+"h "+(avgDur%60)+"m":"—"}</div></div></div>`;
-  if(bestT)html+=`<div class="grid" style="margin:10px 0">
+  if(bestT)statsHtml+=`<div class="grid" style="margin:10px 0">
     <div class="card"><div class="muted">🏆 Best trade</div><div class="price" style="color:var(--green)">${bestT.resultR>=0?"+":""}${bestT.resultR.toFixed(2)}R</div><div class="muted">${bestT.market.toUpperCase()} ${bestT.dir} · ${STRATEGIES[bestT.strategy||"trend"].name}</div></div>
     <div class="card"><div class="muted">📉 Worst trade</div><div class="price" style="color:var(--red)">${worstT.resultR>=0?"+":""}${worstT.resultR.toFixed(2)}R</div><div class="muted">${worstT.market.toUpperCase()} ${worstT.dir} · ${STRATEGIES[worstT.strategy||"trend"].name}</div></div></div>`;
-  html+='<div style="margin:12px 0 4px;font-weight:700">By strategy · overall</div><div class="grid" style="margin:8px 0">'+ACTIVE_STRATEGIES.map(id=>{const c=trades.filter(t=>t.closedAt&&(t.strategy||"trend")===id);
+  statsHtml+='<div style="margin:12px 0 4px;font-weight:700">By strategy · overall</div><div class="grid" style="margin:8px 0">'+ACTIVE_STRATEGIES.map(id=>{const c=trades.filter(t=>t.closedAt&&(t.strategy||"trend")===id);
     const w=c.filter(t=>t.status==="win").length,l=c.filter(t=>t.status==="loss").length,b=c.filter(t=>t.status==="be").length;
     const nr=c.reduce((a,t)=>a+(t.resultR||0),0);
     return `<div class="card"><div class="muted">${STRATEGIES[id].name}</div>
@@ -482,8 +482,8 @@ function renderResults(){
       <div class="muted">${w}W · ${l}L · ${b}BE · ${w+l?Math.round(w/(w+l)*100)+"% win":"no trades"}</div></div>`}).join("")+'</div>';
   if(legacyClosed.length){const w=legacyClosed.filter(t=>t.status==="win").length,l=legacyClosed.filter(t=>t.status==="loss").length,b=legacyClosed.filter(t=>t.status==="be").length;
     const nr=legacyClosed.reduce((a,t)=>a+(t.resultR||0),0);
-    html+=`<div class="kv"><span class="muted">Legacy (removed strategies) · overall</span><b>${w}W · ${l}L · ${b}BE &nbsp; <span style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</span></b></div>`;}
-  html+='<div style="margin:16px 0 4px;font-weight:700">Open trades</div>';
+    statsHtml+=`<div class="kv"><span class="muted">Legacy (removed strategies) · overall</span><b>${w}W · ${l}L · ${b}BE &nbsp; <span style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</span></b></div>`;}
+  let html='<div style="margin:16px 0 4px;font-weight:700">Open trades</div>';
   html+=running.length?running.map(t=>{const d=DATA[t.market];
     const r=d&&t.status==="running"?tradeR(t,d.price):0;
     const pctBar=Math.max(0,Math.min(100,(r+1)/((t.rr||1.67)+1)*100));
@@ -525,7 +525,8 @@ function renderResults(){
   if((offset+mDays)%7!==0){for(let i=0;i<7-(offset+mDays)%7;i++)html+="<div></div>";flushWeek();}
   html+="</div></div>";
   const monthClosed=trades.filter(t=>t.closedAt&&t.closedAt>=mStart).sort((a,b)=>b.closedAt-a.closedAt);
-  html+='<div style="margin:8px 0 4px;font-weight:700">Closed trades by date</div>';
+  let closedHtml='';
+  closedHtml+='<div style="margin:8px 0 4px;font-weight:700">Closed trades by date</div>';
   if(monthClosed.length){
     let lastDay="";
     for(const t of monthClosed){
@@ -533,11 +534,11 @@ function renderResults(){
       if(dayLabel!==lastDay){lastDay=dayLabel;
         const dc=monthClosed.filter(x=>new Date(x.closedAt).toDateString()===new Date(t.closedAt).toDateString());
         const nr=dc.reduce((a,x)=>a+(x.resultR||0),0);
-        html+=`<div class="kv" style="margin-top:10px"><span><b>${dayLabel}</b></span><b style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</b></div>`;}
-      html+=`<div class="kv"><span>${t.status==="win"?"WIN":t.status==="be"?"BE":"LOSS"} · ${t.market.toUpperCase()} ${t.dir} · ${STRATEGIES[t.strategy||"trend"].name} · ${new Date(t.closedAt).toLocaleString([],{hour:"2-digit",minute:"2-digit",hour12:false})}</span><b style="color:${t.resultR>=0?"var(--green)":"var(--red)"}">${t.resultR>=0?"+":""}${t.resultR.toFixed(2)}R</b></div>`;
+        closedHtml+=`<div class="kv" style="margin-top:10px"><span><b>${dayLabel}</b></span><b style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</b></div>`;}
+      closedHtml+=`<div class="kv"><span>${t.status==="win"?"WIN":t.status==="be"?"BE":"LOSS"} · ${t.market.toUpperCase()} ${t.dir} · ${STRATEGIES[t.strategy||"trend"].name} · ${new Date(t.closedAt).toLocaleString([],{hour:"2-digit",minute:"2-digit",hour12:false})}</span><b style="color:${t.resultR>=0?"var(--green)":"var(--red)"}">${t.resultR>=0?"+":""}${t.resultR.toFixed(2)}R</b></div>`;
     }
-  } else html+='<p class="muted">No closed trades this month yet.</p>';
-  el.innerHTML=html;
+  } else closedHtml+='<p class="muted">No closed trades this month yet.</p>';
+  el.innerHTML=html+statsHtml+closedHtml;
 }
 function checkAPlus(){
   for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;
