@@ -198,8 +198,9 @@ const STRATEGIES={
  runner:{name:"🏃 Trend Runner 3R",desc:"1h/4h trend runner · pullback entry at EMA zone · SL 1.5×ATR(1h) · TP 4.5×ATR = 3R · breakeven at 1R · max 2 trades/day · no entry before red-folder news",
    tfs:["15m","1h","4h"],weights:{"15m":0.15,"1h":0.35,"4h":0.4},atrTf:"1h",zoneTf:"1h",slMult:1.5,tpMult:4.5,chartIv:"60",aScore:65,needAlign:3}};
 let SMC=null;
+const ACTIVE_STRATEGIES=["trend","smc"];
 let strategy=localStorage.getItem("mmb-strategy")||"trend";
-if(!STRATEGIES[strategy])strategy="trend";
+if(!ACTIVE_STRATEGIES.includes(strategy))strategy="trend";
 function setStrategy(id){strategy=id;localStorage.setItem("mmb-strategy",id);refresh();}
 function plan(m,stratId){
   stratId=stratId||strategy; const st=STRATEGIES[stratId];
@@ -256,7 +257,7 @@ function renderSignal(m){
   const pl=plan(m), live=(pl.grade==="A+"||pl.grade==="A");
   const cls=pl.dir==="LONG"?"buy":"sell";
   document.getElementById("signal").innerHTML=`
-   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${Object.keys(STRATEGIES).map(id=>`<button onclick="setStrategy('${id}')" style="flex:1 1 42%;padding:8px 4px;border-radius:8px;border:1px solid var(--border,#333);cursor:pointer;font-weight:${id===strategy?"800":"400"};background:${id===strategy?"var(--gold,#d4a017)":"transparent"};color:${id===strategy?"#111":"inherit"}">${STRATEGIES[id].name}</button>`).join("")}</div>
+   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${ACTIVE_STRATEGIES.map(id=>`<button onclick="setStrategy('${id}')" style="flex:1 1 42%;padding:8px 4px;border-radius:8px;border:1px solid var(--border,#333);cursor:pointer;font-weight:${id===strategy?"800":"400"};background:${id===strategy?"var(--gold,#d4a017)":"transparent"};color:${id===strategy?"#111":"inherit"}">${STRATEGIES[id].name}</button>`).join("")}</div>
    <div class="muted" style="margin-bottom:8px">${STRATEGIES[strategy].desc}${(strategy==="scalp1"||strategy==="scalp3")&&m.id!=="gold"?"<br>⚠️ Scalp strategies are gold-only — no paper trade or pop-up on "+m.name+".":strategy==="indexvwap"&&m.id==="gold"?"<br>⚠️ Index EMA+VWAP is S&P 500/Nasdaq only — no paper trade or pop-up on Gold.":strategy==="smc"&&m.id!=="us100"?"<br>⚠️ SMC Sweep is Nasdaq only — no paper trade or pop-up on "+m.name+".":""}</div>
    <div class="sig ${live?cls:"watch"}">${live?(pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT")+" · Grade "+pl.grade:"⚪ WAIT · Grade "+pl.grade+" — no trade (A/A+ only)"}</div>
    <div class="muted">${m.name} · ${STRATEGIES[strategy].name} confidence ${pl.score>0?"+":""}${pl.score}/100 · ${pl.aligned}/${pl.totalTf} timeframes aligned</div>
@@ -359,7 +360,7 @@ function updateTrades(){
   if(!isOpenAt(new Date()))return;
   let trades=getTrades(),changed=false;
   for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;
-   for(const stratId of Object.keys(STRATEGIES)){
+   for(const stratId of ACTIVE_STRATEGIES){
     if((stratId==="scalp1"||stratId==="scalp3")&&m.id!=="gold")continue;
     if(stratId==="indexvwap"&&m.id==="gold")continue;
     if(stratId==="smc"&&m.id!=="us100")continue;
