@@ -570,7 +570,7 @@ function render(){
   document.getElementById("cards").innerHTML=list.map(m=>{
    const ang=-90+ (Math.max(-100,Math.min(100,m.score))+100)/200*180;
    const label=m.score>=65?"STRONG BUY":m.score>=45?"BUY":m.score<=-65?"STRONG SELL":m.score<=-45?"SELL":"NEUTRAL";
-   const sml=[["S","15m"],["M","1h"],["L","4h"]].map(([k,tf])=>{const r=m.reads.find(x=>x.label===tf);
+   const sml=[["15m","15m"],["1h","1h"],["4h","4h"]].map(([k,tf])=>{const r=m.reads.find(x=>x.label===tf);
      return `<span style="margin:0 10px"><span class="dot" style="background:${r&&r.score>=0?"var(--green)":"var(--red)"}"></span>${k} <b style="color:${r&&r.score>=0?"var(--green)":"var(--red)"}">${r?(r.score>0?"+":"")+Math.round(r.score):"—"}</b></span>`}).join("");
    return `<div class="card ${best&&m.id===best.id?"best":""}">
      <div style="display:flex;justify-content:space-between;align-items:start">
