@@ -706,7 +706,7 @@ function chart(){
   const div=document.createElement("div");div.id="tv_chart";div.style.height="100%";
   document.getElementById("tv").prepend(div);
   const s=document.createElement("script");s.src="https://s3.tradingview.com/tv.js";
-  s.onload=()=>new TradingView.widget({container_id:"tv_chart",symbol:m.chartSymbol||m.symbol,interval:chartIv,theme:curTheme(),style:"1",locale:"en",width:"100%",height:"100%",allow_symbol_change:false,hide_side_toolbar:false,studies:[{id:"STD;EMA",inputs:{length:9,source:"ohlc4"}},"STD;VWAP"],hide_volume:true,studies_overrides:{"volume.volume.visible":false}});
+  s.onload=()=>new TradingView.widget({container_id:"tv_chart",symbol:m.chartSymbol||m.symbol,interval:chartIv,theme:curTheme(),style:"1",locale:"en",width:"100%",height:"100%",allow_symbol_change:false,hide_side_toolbar:false,studies:[{id:"STD;EMA",inputs:{length:9,source:"ohlc4"}},{id:"STD;VWAP",inputs:{anchorPeriod:"Session"}}],hide_volume:false,studies_overrides:{"volume.volume.visible":false,"vwap.vwap.visible":true,"vwap.vwap.color":"#38bdf8","vwap.vwap.linewidth":2}});
   document.head.appendChild(s);
 }
 function selectMarket(id){current=id;render();chart();}
