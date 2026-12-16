@@ -767,10 +767,9 @@ function renderNews(){
 function showNewsPopup(e,mins){
   document.getElementById("aplusBox").innerHTML=`
    <div class="big">🗞️ HIGH-IMPACT NEWS</div>
-   <div class="sig sell" style="font-size:22px">${e.title} (${e.country})</div>
+   ${(e.events||[{title:e.title,forecast:e.forecast,previous:e.previous}]).map(x=>`<div class="sig sell" style="font-size:22px;line-height:1.25">${x.title} (${e.country})</div><div class="muted" style="margin:2px 0 8px">Forecast ${x.forecast||"—"} · Previous ${x.previous||"—"}</div>`).join("")}
    <div class="kv"><span>⏰ Starts in</span><b>${mins} minutes</b></div>
    <div class="kv"><span>🕐 Time</span><b>${new Date(e.date).toLocaleString([],{hour:"2-digit",minute:"2-digit",hour12:false})}</b></div>
-   <div class="kv"><span>Forecast · Previous</span><b>${e.forecast||"—"} · ${e.previous||"—"}</b></div>
    <p class="muted">Expect sharp Gold &amp; US100 moves and wider spreads. Consider waiting until after the release before opening new trades, or move stops to breakeven.</p>
    <p><button class="cta" style="width:100%" onclick="closeAPlus()">Got it</button></p>`;
   document.getElementById("aplus").style.display="flex";
@@ -794,9 +793,7 @@ function checkNewsPopup(){
     if(localStorage.getItem(key))continue;
     localStorage.setItem(key,"1");
     const evs=slots[date];
-    showNewsPopup({title:evs.map(e=>e.title).join(" + "),country:"USD",date:date,
-      forecast:evs.map(e=>e.forecast||"—").join(" / "),
-      previous:evs.map(e=>e.previous||"—").join(" / ")},mins);
+    showNewsPopup({title:evs.map(e=>e.title).join(", "),events:evs,country:"USD",date:date},mins);
     return;
   }
 }
