@@ -772,7 +772,7 @@ async function checkAuth(){
     let rows=await sbFetch("/rest/v1/profiles?select=*&id=eq."+user.id);
     if(!rows.length){rows=await sbFetch("/rest/v1/profiles",{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify({id:user.id,email:user.email})});}
     PROFILE=rows[0];
-    if(el)el.innerHTML=PROFILE?`<b>${PROFILE.email}</b><br><span class="muted">Plan: ${PROFILE.plan} · ${PROFILE.status} · expires ${new Date(PROFILE.expires_at).toLocaleString()}</span> <button onclick="doLogout()">Logout</button>`:"";
+    if(el)el.innerHTML=PROFILE?`<b>${PROFILE.email}</b><br><span class="muted">Plan: ${PROFILE.plan} · ${PROFILE.status} · expires ${new Date(PROFILE.expires_at).toLocaleString()}</span> <button onclick="doLogout()">Logout</button> <button onclick="changePassword()">Change password</button>`:"";
     if(subActive()){document.getElementById("authGate").style.display="none";if(PROFILE.is_admin)renderAdmin();}
     else{authMsg("Subscription expired/suspended. Contact admin to activate monthly/yearly.");showAuth();}
   }catch(e){TOKEN="";localStorage.removeItem("mmb-token");showAuth();authMsg("Session expired — please login again.");}
@@ -798,8 +798,12 @@ async function doLogin(){const c=creds();if(!c.email||!c.password){authMsg("Ente
   }catch(e){authMsg(e.message==="Invalid login credentials"?"Wrong email or password. New here? Tap Sign Up below.":e.message);}}
 async function doForgot(){const email=document.getElementById("authEmail").value.trim();
   if(!email){authMsg("Enter your email first, then tap Forgot Password.");return;}
-  try{await sbFetch("/auth/v1/recover",{method:"POST",body:JSON.stringify({email})});authMsg("Password reset email sent to "+email);}
+  try{await sbFetch("/auth/v1/recover?redirect_to="+encodeURIComponent("https://shammashamza.github.io/market-monitor-bots/"),{method:"POST",body:JSON.stringify({email})});authMsg("Password reset email sent to "+email);}
   catch(e){authMsg(e.message);}}
+async function changePassword(){const pw=prompt("Enter new password (6+ characters):");
+  if(!pw||pw.length<6)return;
+  try{await sbFetch("/auth/v1/user",{method:"PUT",body:JSON.stringify({password:pw})});alert("Password updated. Use it next login.");}
+  catch(e){alert(e.message);}}
 function doLogout(){TOKEN="";PROFILE=null;localStorage.removeItem("mmb-token");location.reload();}
 async function renderAdmin(){
   document.getElementById("adminPanel").style.display="block";
@@ -814,7 +818,7 @@ async function adminStatus(id,status){await sbFetch("/rest/v1/profiles?id=eq."+i
 
 // Password recovery link landing: #access_token=...&type=recovery
 (function(){const h=new URLSearchParams(location.hash.slice(1));
-  if(h.get("type")==="recovery"&&h.get("access_token")){
+  if((h.get("type")==="recovery"||h.get("type")==="magiclink")&&h.get("access_token")){
     TOKEN=h.get("access_token");localStorage.setItem("mmb-token",TOKEN);window.__recovery=true;
     history.replaceState(null,"",location.pathname);
     showAuth();document.getElementById("authTitle").textContent="New Password";
