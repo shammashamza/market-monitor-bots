@@ -123,14 +123,18 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 </footer>
 </div>
 <div id="aplus" role="dialog" aria-modal="true"><div class="box" id="aplusBox"></div></div>
-<div id="authGate" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:999;align-items:center;justify-content:center;padding:16px">
- <div class="card" style="max-width:380px;width:100%">
-  <h2>Market Monitor</h2><p class="muted" id="authMsg">Login, or sign up for a free 1-day trial.</p>
-  <input id="authEmail" type="email" placeholder="Email" style="width:100%;padding:12px;margin:6px 0;border-radius:10px">
-  <input id="authPass" type="password" placeholder="Password" style="width:100%;padding:12px;margin:6px 0;border-radius:10px">
-  <button class="cta" style="width:100%;margin:6px 0" onclick="doLogin()">Login</button>
-  <button class="cta" style="width:100%;margin:6px 0;background:transparent;border:1px solid var(--green);color:var(--green)" onclick="doSignup()">Sign up — free 1-day trial</button>
-  <button style="width:100%;background:none;border:none;color:var(--muted);cursor:pointer" onclick="hideAuth()">Close</button>
+<div id="authGate" style="display:none;position:fixed;inset:0;background:#050807;z-index:999;align-items:center;justify-content:center;padding:16px">
+ <div style="background:#fff;color:#111;border-radius:28px;max-width:400px;width:100%;padding:36px 30px;box-shadow:0 20px 60px rgba(0,0,0,.5)">
+  <div style="font-size:44px;text-align:center">📈</div>
+  <h2 id="authTitle" style="text-align:center;font-size:30px;margin:8px 0 2px">Hello!</h2>
+  <p id="authMsg" style="text-align:center;color:#666;margin:0 0 22px">Welcome to Market Monitor.<br>Login, or sign up for a free 1-day trial.</p>
+  <label style="font-weight:700;font-size:14px">Email</label>
+  <input id="authEmail" type="email" placeholder="you@email.com" style="width:100%;padding:10px 2px;margin:2px 0 18px;border:none;border-bottom:1.5px solid #bbb;border-radius:0;background:transparent;color:#111;font-size:16px;outline:none">
+  <label style="font-weight:700;font-size:14px">Password</label>
+  <input id="authPass" type="password" placeholder="••••••••••" style="width:100%;padding:10px 2px;margin:2px 0 24px;border:none;border-bottom:1.5px solid #bbb;border-radius:0;background:transparent;color:#111;font-size:16px;outline:none">
+  <button id="authMainBtn" onclick="doLogin()" style="width:100%;padding:14px;border:none;border-radius:999px;background:#1287f5;color:#fff;font-size:16px;font-weight:700;cursor:pointer">Login Now</button>
+  <p style="text-align:center;margin:14px 0 0"><a href="#" onclick="doForgot();return false" style="color:#333;text-decoration:none;font-size:14px">Forgot Password?</a></p>
+  <p style="text-align:center;color:#666;font-size:14px;margin:18px 0 0"><span id="authSwitchText">Don't have an account?</span> <a href="#" id="authSwitch" onclick="toggleAuthMode();return false" style="color:#111;font-weight:800;text-decoration:none">Sign Up</a></p>
  </div></div>
 
 <script>
@@ -771,6 +775,17 @@ async function checkAuth(){
   if(subActive()){document.getElementById("authGate").style.display="none";if(prof.is_admin)renderAdmin();}
   else{document.getElementById("authMsg").textContent="Subscription expired/suspended. Contact admin to activate monthly/yearly.";showAuth();}
 }
+let authMode="login";
+function toggleAuthMode(){authMode=authMode==="login"?"signup":"login";
+  document.getElementById("authTitle").textContent=authMode==="login"?"Hello!":"Welcome!";
+  document.getElementById("authMainBtn").textContent=authMode==="login"?"Login Now":"Sign Up — Free 1-Day Trial";
+  document.getElementById("authMainBtn").onclick=authMode==="login"?doLogin:doSignup;
+  document.getElementById("authSwitchText").textContent=authMode==="login"?"Don't have an account?":"Already have an account?";
+  document.getElementById("authSwitch").textContent=authMode==="login"?"Sign Up":"Login";}
+async function doForgot(){await loadSupabase();const email=authEmail.value.trim();
+  if(!email){document.getElementById("authMsg").textContent="Enter your email first, then tap Forgot Password.";return;}
+  const {error}=await SB.auth.resetPasswordForEmail(email);
+  document.getElementById("authMsg").textContent=error?error.message:"Password reset email sent to "+email;}
 async function doSignup(){await loadSupabase();const email=authEmail.value.trim(),password=authPass.value;
   const {error}=await SB.auth.signUp({email,password});
   document.getElementById("authMsg").textContent=error?error.message:"Account created — 1-day trial started. Now login.";}
