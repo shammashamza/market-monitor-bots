@@ -1,7 +1,7 @@
 name: Update SMC signal
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
 permissions:
   contents: write
@@ -10,10 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 smc.py
+      - run: python3 smc.py && python3 structure.py
       - run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git add smc.json
-          git diff --cached --quiet || git commit -m "Update SMC signal"
+          git add smc.json structure.json
+          git diff --cached --quiet || git commit -m "Update SMC signal + structure"
           git push
