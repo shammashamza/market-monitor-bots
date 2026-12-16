@@ -133,6 +133,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
   <label style="font-weight:700;font-size:14px">Password</label>
   <input id="authPass" type="password" placeholder="••••••••••" style="width:100%;padding:10px 2px;margin:2px 0 24px;border:none;border-bottom:1.5px solid #bbb;border-radius:0;background:transparent;color:#111;font-size:16px;outline:none">
   <button id="authMainBtn" onclick="doLogin()" style="width:100%;padding:14px;border:none;border-radius:999px;background:#1287f5;color:#fff;font-size:16px;font-weight:700;cursor:pointer">Login Now</button>
+  <button onclick="doGoogle()" style="width:100%;padding:13px;margin-top:12px;border:1.5px solid #ddd;border-radius:999px;background:#fff;color:#111;font-size:15px;font-weight:700;cursor:pointer"><span style="color:#4285F4;font-weight:900">G</span> Continue with Google</button>
   <p style="text-align:center;margin:14px 0 0"><a href="#" onclick="doForgot();return false" style="color:#333;text-decoration:none;font-size:14px">Forgot Password?</a></p>
   <p style="text-align:center;color:#666;font-size:14px;margin:18px 0 0"><span id="authSwitchText">Don't have an account?</span> <a href="#" id="authSwitch" onclick="toggleAuthMode();return false" style="color:#111;font-weight:800;text-decoration:none">Sign Up</a></p>
  </div></div>
@@ -796,6 +797,7 @@ async function doLogin(){const c=creds();if(!c.email||!c.password){authMsg("Ente
   try{const d=await sbFetch("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify(c)});
     TOKEN=d.access_token;localStorage.setItem("mmb-token",TOKEN);checkAuth();
   }catch(e){authMsg(e.message==="Invalid login credentials"?"Wrong email or password. New here? Tap Sign Up below.":e.message);}}
+function doGoogle(){location.href=SUPABASE_URL+"/auth/v1/authorize?provider=google&redirect_to="+encodeURIComponent("https://shammashamza.github.io/market-monitor-bots/");}
 async function doForgot(){const email=document.getElementById("authEmail").value.trim();
   if(!email){authMsg("Enter your email first, then tap Forgot Password.");return;}
   try{await sbFetch("/auth/v1/recover?redirect_to="+encodeURIComponent("https://shammashamza.github.io/market-monitor-bots/"),{method:"POST",body:JSON.stringify({email})});authMsg("Password reset email sent to "+email);}
@@ -818,7 +820,7 @@ async function adminStatus(id,status){await sbFetch("/rest/v1/profiles?id=eq."+i
 
 // Password recovery link landing: #access_token=...&type=recovery
 (function(){const h=new URLSearchParams(location.hash.slice(1));
-  if((h.get("type")==="recovery"||h.get("type")==="magiclink")&&h.get("access_token")){
+  if(h.get("access_token")&&h.get("type")!=="recovery"){TOKEN=h.get("access_token");localStorage.setItem("mmb-token",TOKEN);history.replaceState(null,"",location.pathname);checkAuth();}else if(h.get("type")==="recovery"&&h.get("access_token")){
     TOKEN=h.get("access_token");localStorage.setItem("mmb-token",TOKEN);window.__recovery=true;
     history.replaceState(null,"",location.pathname);
     showAuth();document.getElementById("authTitle").textContent="New Password";
