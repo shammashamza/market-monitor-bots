@@ -83,12 +83,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 <p class="muted" id="updated"></p>
 
 <div class="tabs" id="tabs"></div>
-<div class="chartwrap"><div id="tv"><div id="tv_chart" style="height:100%"></div><div id="ladder"></div></div><aside id="signal" class="card">Loading signal…</aside></div>
-<div class="card" style="margin-top:12px"><div style="font-weight:800">🧭 Market Structure <span class="muted" id="structTf"></span></div>
-<div class="muted" style="font-size:12px;margin:4px 0 8px">HH/HL/LH/LL pivots · BOS · CHoCH · MSS (sweep + shift) · <span style="color:#2ee06f">BSL</span> buy-side liquidity · <span style="color:#ff5c5c">SSL</span> sell-side liquidity · <span style="color:#f59e0b">EMA 9 (OHLC/4)</span> · <span style="color:#38bdf8">VWAP</span></div>
-<canvas id="structChart" style="width:100%;height:340px;display:block"></canvas>
-<div class="muted" id="structNote" style="font-size:12px;margin-top:6px"></div></div>
-
+<div class="chartwrap"><div id="tv" style="position:relative"><canvas id="structChart" style="width:100%;height:100%;min-height:520px;display:block"></canvas><div style="position:absolute;top:8px;left:10px;font-size:11px;font-weight:700;background:rgba(0,0,0,.45);color:#fff;padding:4px 8px;border-radius:8px">🧭 <span id="structTf"></span> · HH/HL/LH/LL · BOS/CHoCH/MSS · <span style="color:#2ee06f">BSL</span> · <span style="color:#ff5c5c">SSL</span> · <span style="color:#f59e0b">EMA9 OHLC/4</span> · <span style="color:#38bdf8">VWAP</span><div id="structNote" style="font-weight:400"></div></div><div id="ladder"></div></div><aside id="signal" class="card">Loading signal…</aside></div>
 <div class="grid">
   <section class="card"><h2>AI Market Monitor</h2><div id="monitor">Loading…</div></section>
   <section class="card"><h2>Session setups</h2><div id="setups">Loading…</div></section>
@@ -659,7 +654,7 @@ function drawStructure(){
   if(tfEl)tfEl.textContent="· "+m.name+" · "+(d.tf==="60m"?"1H":"15m");
   const appPrice=DATA[current]?DATA[current].price:d.candles[d.candles.length-1][4];
   const off=appPrice-d.candles[d.candles.length-1][4];
-  const W=cv.clientWidth||800,H=340,dpr=window.devicePixelRatio||1;
+  const W=cv.clientWidth||800,H=cv.clientHeight||520,dpr=window.devicePixelRatio||1;
   cv.width=W*dpr;cv.height=H*dpr;
   const ctx=cv.getContext("2d");ctx.scale(dpr,dpr);
   const dark=curTheme()==="dark";
@@ -705,15 +700,7 @@ function drawStructure(){
     +" · updated "+new Date(STRUCT.updated*1000).toLocaleTimeString();
 }
 let chartIv="60";
-function chart(){
-  const m=MARKETS.find(x=>x.id===current);
-  const old=document.getElementById("tv_chart"); if(old)old.remove();
-  const div=document.createElement("div");div.id="tv_chart";div.style.height="100%";
-  document.getElementById("tv").prepend(div);
-  const s=document.createElement("script");s.src="https://s3.tradingview.com/tv.js";
-  s.onload=()=>new TradingView.widget({container_id:"tv_chart",symbol:m.chartSymbol||m.symbol,interval:chartIv,theme:curTheme(),style:"1",locale:"en",width:"100%",height:"100%",allow_symbol_change:false,hide_side_toolbar:false,studies:[{id:"STD;EMA",inputs:{length:9,source:"ohlc4"}},"STD;VWAP"],hide_volume:true,studies_overrides:{"volume.volume.visible":false}});
-  document.head.appendChild(s);
-}
+function chart(){drawStructure();}
 function selectMarket(id){current=id;render();chart();}
 function manualRefresh(){
   const b=document.getElementById("refreshBtn");
