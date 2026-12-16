@@ -811,6 +811,21 @@ async function renderAdmin(){
 }
 async function adminSet(id,plan,days){await sbFetch("/rest/v1/profiles?id=eq."+id,{method:"PATCH",body:JSON.stringify({plan,status:"active",expires_at:new Date(Date.now()+days*864e5).toISOString()})});renderAdmin();}
 async function adminStatus(id,status){await sbFetch("/rest/v1/profiles?id=eq."+id,{method:"PATCH",body:JSON.stringify({status})});renderAdmin();}
+
+// Password recovery link landing: #access_token=...&type=recovery
+(function(){const h=new URLSearchParams(location.hash.slice(1));
+  if(h.get("type")==="recovery"&&h.get("access_token")){
+    TOKEN=h.get("access_token");localStorage.setItem("mmb-token",TOKEN);
+    history.replaceState(null,"",location.pathname);
+    showAuth();document.getElementById("authTitle").textContent="New Password";
+    authMsg("Enter your new password below, then tap Set New Password.");
+    const b=document.getElementById("authMainBtn");b.textContent="Set New Password";
+    b.onclick=async()=>{const pw=document.getElementById("authPass").value;
+      if(pw.length<6){authMsg("Password must be 6+ characters.");return;}
+      try{await sbFetch("/auth/v1/user",{method:"PUT",body:JSON.stringify({password:pw})});
+        authMsg("Password updated! Logging you in…");checkAuth();
+      }catch(e){authMsg(e.message);}};
+  }})();
 checkAuth();
 </script>
 </body>
