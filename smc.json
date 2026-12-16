@@ -1,1 +1,1 @@
-{"updated": 1797416497, "signals": {"gold": null, "us100": null, "spx": null}, "prices": {"gold": 3687.60009765625, "us100": 26300.0, "spx": 7006.75}, "price": 26300.0, "signal": null}
+{"updated": 1797451289, "signals": {"gold": null, "us100": null, "spx": {"dir": "LONG", "entry": 6917.35, "sl": 6891.35, "tp": 6995.35, "time": 1797440400, "sweep_level": 6920.85, "fvg_bottom": 6913.35, "fvg_top": 6921.35, "expires": 1797462000, "offset": -63.65}}, "prices": {"gold": 3660.5, "us100": 26537.0, "spx": 7039.0}, "price": 26537.0, "signal": null}
