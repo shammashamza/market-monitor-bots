@@ -84,7 +84,6 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 
 <div class="tabs" id="tabs"></div>
 <div class="chartwrap"><div id="tv"><div id="tv_chart" style="height:100%"></div><div id="ladder"></div></div><aside id="signal" class="card">Loading signal…</aside></div>
-<div class="card" style="margin-top:12px"><div style="font-weight:800">🧭 Market Structure <span class="muted" id="structTf"></span></div>
 <div class="muted" style="font-size:12px;margin:4px 0 8px">HH/HL/LH/LL pivots · BOS · CHoCH · MSS (sweep + shift) · <span style="color:#2ee06f">BSL</span> buy-side liquidity · <span style="color:#ff5c5c">SSL</span> sell-side liquidity · <span style="color:#f59e0b">EMA 9 (OHLC/4)</span> · <span style="color:#38bdf8">VWAP</span></div>
 <canvas id="structChart" style="width:100%;height:340px;display:block"></canvas>
 <div class="muted" id="structNote" style="font-size:12px;margin-top:6px"></div></div>
@@ -724,7 +723,7 @@ async function refresh(){
   try{SMC=await (await fetch("smc.json?t="+Date.now())).json();}catch(e){}
   try{MAGIC=await (await fetch("magic.json?t="+Date.now())).json();}catch(e){}
   try{STRUCT=await (await fetch("structure.json?t="+Date.now())).json();}catch(e){}
-  render();drawStructure();updateTrades();checkAPlus();renderResults();
+  render();updateTrades();checkAPlus();renderResults();
 }
 refresh();chart();setInterval(refresh,60000);
 if(new URLSearchParams(location.search).get("test")==="aplus")
