@@ -752,28 +752,30 @@ if(new URLSearchParams(location.search).get("test")==="news")
   setTimeout(()=>showNewsPopup({title:"Core CPI m/m",country:"USD",date:new Date(Date.now()+30*60000).toISOString(),forecast:"0.3%",previous:"0.2%"},30),2500);
 
 
-// ---- Subscription / Admin (Supabase free tier) ----
+// ---- Subscription / Admin (Supabase free tier, direct REST) ----
 const SUPABASE_URL="https://rlrmkukmrmrkyszhkvtw.supabase.co";
 const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJscm1rdWttcm1ya3lzemhrdnR3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczNjMxMzcsImV4cCI6MjExMjkzOTEzN30.Kk53IUqijgEWDx248TCENcyEF3NWim_OSD-71zyhtqM";
-let SB=null, PROFILE=null;
+let PROFILE=null, TOKEN=localStorage.getItem("mmb-token")||"";
 function showAuth(){document.getElementById("authGate").style.display="flex";}
-function hideAuth(){if(PROFILE&&subActive())document.getElementById("authGate").style.display="none";}
 function subActive(){return PROFILE&&(PROFILE.is_admin||(PROFILE.status==="active"&&new Date(PROFILE.expires_at)>new Date()));}
-async function loadSupabase(){if(SB||!SUPABASE_URL)return SB;
-  await new Promise(r=>{const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";sc.onload=r;document.head.appendChild(sc);});
-  SB=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);return SB;}
+function authMsg(t){document.getElementById("authMsg").textContent=t;}
+async function sbFetch(path,opts={}){
+  const r=await fetch(SUPABASE_URL+path,{...opts,headers:{"apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+(TOKEN||SUPABASE_ANON_KEY),"Content-Type":"application/json",...(opts.headers||{})}});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.msg||d.message||d.error_description||("Error "+r.status));
+  return d;}
 async function checkAuth(){
   const el=document.getElementById("subStatus");
-  if(!SUPABASE_URL){if(el)el.innerHTML='<span class="muted">Subscription system ready — admin setup pending (Supabase keys).</span>';return;}
-  await loadSupabase();
-  const {data:{session}}=await SB.auth.getSession();
-  if(!session){showAuth();if(el)el.textContent="Not logged in.";return;}
-  let {data:prof}=await SB.from("profiles").select("*").eq("id",session.user.id).single();
-  if(!prof){const ins=await SB.from("profiles").insert({id:session.user.id,email:session.user.email}).select().single();prof=ins.data;}
-  PROFILE=prof;
-  if(el)el.innerHTML=prof?`<b>${prof.email}</b><br><span class="muted">Plan: ${prof.plan} · ${prof.status} · expires ${new Date(prof.expires_at).toLocaleString()}</span> <button onclick="doLogout()">Logout</button>`:"";
-  if(subActive()){document.getElementById("authGate").style.display="none";if(prof.is_admin)renderAdmin();}
-  else{document.getElementById("authMsg").textContent="Subscription expired/suspended. Contact admin to activate monthly/yearly.";showAuth();}
+  if(!TOKEN){showAuth();if(el)el.textContent="Not logged in.";return;}
+  try{
+    const user=await sbFetch("/auth/v1/user");
+    let rows=await sbFetch("/rest/v1/profiles?select=*&id=eq."+user.id);
+    if(!rows.length){rows=await sbFetch("/rest/v1/profiles",{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify({id:user.id,email:user.email})});}
+    PROFILE=rows[0];
+    if(el)el.innerHTML=PROFILE?`<b>${PROFILE.email}</b><br><span class="muted">Plan: ${PROFILE.plan} · ${PROFILE.status} · expires ${new Date(PROFILE.expires_at).toLocaleString()}</span> <button onclick="doLogout()">Logout</button>`:"";
+    if(subActive()){document.getElementById("authGate").style.display="none";if(PROFILE.is_admin)renderAdmin();}
+    else{authMsg("Subscription expired/suspended. Contact admin to activate monthly/yearly.");showAuth();}
+  }catch(e){TOKEN="";localStorage.removeItem("mmb-token");showAuth();authMsg("Session expired — please login again.");}
 }
 let authMode="login";
 function toggleAuthMode(){authMode=authMode==="login"?"signup":"login";
@@ -782,25 +784,33 @@ function toggleAuthMode(){authMode=authMode==="login"?"signup":"login";
   document.getElementById("authMainBtn").onclick=authMode==="login"?doLogin:doSignup;
   document.getElementById("authSwitchText").textContent=authMode==="login"?"Don't have an account?":"Already have an account?";
   document.getElementById("authSwitch").textContent=authMode==="login"?"Sign Up":"Login";}
-async function doForgot(){await loadSupabase();const email=authEmail.value.trim();
-  if(!email){document.getElementById("authMsg").textContent="Enter your email first, then tap Forgot Password.";return;}
-  const {error}=await SB.auth.resetPasswordForEmail(email);
-  document.getElementById("authMsg").textContent=error?error.message:"Password reset email sent to "+email;}
-async function doSignup(){await loadSupabase();const email=authEmail.value.trim(),password=authPass.value;
-  const {error}=await SB.auth.signUp({email,password});
-  document.getElementById("authMsg").textContent=error?error.message:"Account created — 1-day trial started. Now login.";}
-async function doLogin(){await loadSupabase();const {error}=await SB.auth.signInWithPassword({email:authEmail.value.trim(),password:authPass.value});
-  if(error){document.getElementById("authMsg").textContent=error.message;return;}checkAuth();}
-async function doLogout(){await SB.auth.signOut();PROFILE=null;location.reload();}
+function creds(){return{email:document.getElementById("authEmail").value.trim(),password:document.getElementById("authPass").value};}
+async function doSignup(){const c=creds();if(!c.email||c.password.length<6){authMsg("Enter email and a password of 6+ characters.");return;}
+  authMsg("Creating account…");
+  try{const d=await sbFetch("/auth/v1/signup",{method:"POST",body:JSON.stringify(c)});
+    if(d.access_token){TOKEN=d.access_token;localStorage.setItem("mmb-token",TOKEN);authMsg("Trial started!");checkAuth();}
+    else authMsg("Account created — now tap Login.");
+  }catch(e){authMsg(e.message);}}
+async function doLogin(){const c=creds();if(!c.email||!c.password){authMsg("Enter email and password.");return;}
+  authMsg("Logging in…");
+  try{const d=await sbFetch("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify(c)});
+    TOKEN=d.access_token;localStorage.setItem("mmb-token",TOKEN);checkAuth();
+  }catch(e){authMsg(e.message==="Invalid login credentials"?"Wrong email or password. New here? Tap Sign Up below.":e.message);}}
+async function doForgot(){const email=document.getElementById("authEmail").value.trim();
+  if(!email){authMsg("Enter your email first, then tap Forgot Password.");return;}
+  try{await sbFetch("/auth/v1/recover",{method:"POST",body:JSON.stringify({email})});authMsg("Password reset email sent to "+email);}
+  catch(e){authMsg(e.message);}}
+function doLogout(){TOKEN="";PROFILE=null;localStorage.removeItem("mmb-token");location.reload();}
 async function renderAdmin(){
   document.getElementById("adminPanel").style.display="block";
-  const {data}=await SB.from("profiles").select("*").order("created_at",{ascending:false});
-  document.getElementById("adminList").innerHTML=(data||[]).map(u=>`<div class="kv"><span><b>${u.email}</b>${u.is_admin?" 👑":""}<br><small class="muted">${u.plan} · ${u.status} · exp ${new Date(u.expires_at).toLocaleDateString()}</small></span>
+  try{const data=await sbFetch("/rest/v1/profiles?select=*&order=created_at.desc");
+  document.getElementById("adminList").innerHTML=data.map(u=>`<div class="kv"><span><b>${u.email}</b>${u.is_admin?" 👑":""}<br><small class="muted">${u.plan} · ${u.status} · exp ${new Date(u.expires_at).toLocaleDateString()}</small></span>
    <span><button onclick="adminSet('${u.id}','monthly',30)">Monthly</button> <button onclick="adminSet('${u.id}','yearly',365)">Yearly</button>
    <button onclick="adminStatus('${u.id}','${u.status==="suspended"?"active":"suspended"}')">${u.status==="suspended"?"Activate":"Suspend"}</button></span></div>`).join("")||"No subscribers yet.";
+  }catch(e){document.getElementById("adminList").textContent=e.message;}
 }
-async function adminSet(id,plan,days){await SB.from("profiles").update({plan,status:"active",expires_at:new Date(Date.now()+days*864e5).toISOString()}).eq("id",id);renderAdmin();}
-async function adminStatus(id,status){await SB.from("profiles").update({status}).eq("id",id);renderAdmin();}
+async function adminSet(id,plan,days){await sbFetch("/rest/v1/profiles?id=eq."+id,{method:"PATCH",body:JSON.stringify({plan,status:"active",expires_at:new Date(Date.now()+days*864e5).toISOString()})});renderAdmin();}
+async function adminStatus(id,status){await sbFetch("/rest/v1/profiles?id=eq."+id,{method:"PATCH",body:JSON.stringify({status})});renderAdmin();}
 checkAuth();
 </script>
 </body>
