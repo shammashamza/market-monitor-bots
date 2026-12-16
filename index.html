@@ -104,12 +104,12 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 <div class="grid">
   <section class="card"><h2>Paper account</h2><div id="paper"></div>
   <p><small>Virtual money only. Stored in your browser on this device.</small></p></section>
-  <section class="card"><h2>Pricing</h2>
-    <div class="kv"><span>Paper / demo trial</span><b>Free</b></div>
-    <div class="kv"><span>Monthly · 1 bot</span><b>$25</b></div>
-    <div class="kv"><span>Both bots · monthly</span><b>$49</b></div>
-    <p><button class="cta" onclick="alert('Demo checkout — payments are not connected yet. Start with the free paper trial.')">Start free paper trial</button></p>
-    <small>Demo checkout placeholder. No payment is taken on this page.</small></section>
+  <section class="card"><h2>Subscription</h2><div id="subStatus">Loading…</div>
+    <div class="kv"><span>Free trial</span><b>1 day</b></div>
+    <div class="kv"><span>Monthly plan</span><b>Contact admin</b></div>
+    <div class="kv"><span>Yearly plan</span><b>Contact admin</b></div>
+    <p><button class="cta" onclick="showAuth()">Login / Start free 1-day trial</button></p>
+    <small>Manual activation: sign up, then contact admin to activate monthly/yearly.</small></section>
 </div>
 
 <section class="card"><h2>How it works</h2>
@@ -117,11 +117,21 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 <b>2. Decide</b> — enters only when the confidence score clears ±45 and the setup grades A or A+. No signal, no trade.<br>
 <b>3. Protect</b> — stop-loss 1.5×ATR, take-profit 2.5×ATR (1.67 reward:risk), position sized to risk 1% per trade, max 2 trades a day per market.</p></section>
 
+<section class="card" id="adminPanel" style="display:none;margin:14px 0"><h2>👑 Admin — Subscribers</h2><div id="adminList">Loading…</div></section>
 <footer>
 <b>Risk disclaimer:</b> Trading Gold, indices and CFDs carries a high risk of loss and you may lose part or all of your capital. No bot can guarantee profit; past or paper performance does not guarantee future results. This site is an educational market monitor with paper trading only — not financial advice, and it never asks for your broker password or API keys. Live prices: OANDA XAU/USD and US100 via TradingView.
 </footer>
 </div>
 <div id="aplus" role="dialog" aria-modal="true"><div class="box" id="aplusBox"></div></div>
+<div id="authGate" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:999;align-items:center;justify-content:center;padding:16px">
+ <div class="card" style="max-width:380px;width:100%">
+  <h2>Market Monitor</h2><p class="muted" id="authMsg">Login, or sign up for a free 1-day trial.</p>
+  <input id="authEmail" type="email" placeholder="Email" style="width:100%;padding:12px;margin:6px 0;border-radius:10px">
+  <input id="authPass" type="password" placeholder="Password" style="width:100%;padding:12px;margin:6px 0;border-radius:10px">
+  <button class="cta" style="width:100%;margin:6px 0" onclick="doLogin()">Login</button>
+  <button class="cta" style="width:100%;margin:6px 0;background:transparent;border:1px solid var(--green);color:var(--green)" onclick="doSignup()">Sign up — free 1-day trial</button>
+  <button style="width:100%;background:none;border:none;color:var(--muted);cursor:pointer" onclick="hideAuth()">Close</button>
+ </div></div>
 
 <script>
 const MARKETS=[
@@ -737,6 +747,46 @@ setInterval(loadNews,30*60000);
 if(new URLSearchParams(location.search).get("test")==="news")
   setTimeout(()=>showNewsPopup({title:"Core CPI m/m",country:"USD",date:new Date(Date.now()+30*60000).toISOString(),forecast:"0.3%",previous:"0.2%"},30),2500);
 
+
+// ---- Subscription / Admin (Supabase free tier) ----
+const SUPABASE_URL="https://rlrmkukmrmrkyszhkvtw.supabase.co";
+const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJscm1rdWttcm1ya3lzemhrdnR3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczODM4NzQsImV4cCI6MjExMjk1OTg3NH0.TwJcL3Zq5qB1hZt3s5W2z7nA8v5P1q6U0jK9yX4mN3Q";
+let SB=null, PROFILE=null;
+function showAuth(){document.getElementById("authGate").style.display="flex";}
+function hideAuth(){if(PROFILE&&subActive())document.getElementById("authGate").style.display="none";}
+function subActive(){return PROFILE&&(PROFILE.is_admin||(PROFILE.status==="active"&&new Date(PROFILE.expires_at)>new Date()));}
+async function loadSupabase(){if(SB||!SUPABASE_URL)return SB;
+  await new Promise(r=>{const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";sc.onload=r;document.head.appendChild(sc);});
+  SB=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);return SB;}
+async function checkAuth(){
+  const el=document.getElementById("subStatus");
+  if(!SUPABASE_URL){if(el)el.innerHTML='<span class="muted">Subscription system ready — admin setup pending (Supabase keys).</span>';return;}
+  await loadSupabase();
+  const {data:{session}}=await SB.auth.getSession();
+  if(!session){showAuth();if(el)el.textContent="Not logged in.";return;}
+  let {data:prof}=await SB.from("profiles").select("*").eq("id",session.user.id).single();
+  if(!prof){const ins=await SB.from("profiles").insert({id:session.user.id,email:session.user.email}).select().single();prof=ins.data;}
+  PROFILE=prof;
+  if(el)el.innerHTML=prof?`<b>${prof.email}</b><br><span class="muted">Plan: ${prof.plan} · ${prof.status} · expires ${new Date(prof.expires_at).toLocaleString()}</span> <button onclick="doLogout()">Logout</button>`:"";
+  if(subActive()){document.getElementById("authGate").style.display="none";if(prof.is_admin)renderAdmin();}
+  else{document.getElementById("authMsg").textContent="Subscription expired/suspended. Contact admin to activate monthly/yearly.";showAuth();}
+}
+async function doSignup(){await loadSupabase();const email=authEmail.value.trim(),password=authPass.value;
+  const {error}=await SB.auth.signUp({email,password});
+  document.getElementById("authMsg").textContent=error?error.message:"Account created — 1-day trial started. Now login.";}
+async function doLogin(){await loadSupabase();const {error}=await SB.auth.signInWithPassword({email:authEmail.value.trim(),password:authPass.value});
+  if(error){document.getElementById("authMsg").textContent=error.message;return;}checkAuth();}
+async function doLogout(){await SB.auth.signOut();PROFILE=null;location.reload();}
+async function renderAdmin(){
+  document.getElementById("adminPanel").style.display="block";
+  const {data}=await SB.from("profiles").select("*").order("created_at",{ascending:false});
+  document.getElementById("adminList").innerHTML=(data||[]).map(u=>`<div class="kv"><span><b>${u.email}</b>${u.is_admin?" 👑":""}<br><small class="muted">${u.plan} · ${u.status} · exp ${new Date(u.expires_at).toLocaleDateString()}</small></span>
+   <span><button onclick="adminSet('${u.id}','monthly',30)">Monthly</button> <button onclick="adminSet('${u.id}','yearly',365)">Yearly</button>
+   <button onclick="adminStatus('${u.id}','${u.status==="suspended"?"active":"suspended"}')">${u.status==="suspended"?"Activate":"Suspend"}</button></span></div>`).join("")||"No subscribers yet.";
+}
+async function adminSet(id,plan,days){await SB.from("profiles").update({plan,status:"active",expires_at:new Date(Date.now()+days*864e5).toISOString()}).eq("id",id);renderAdmin();}
+async function adminStatus(id,status){await SB.from("profiles").update({status}).eq("id",id);renderAdmin();}
+checkAuth();
 </script>
 </body>
 </html>
