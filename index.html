@@ -214,7 +214,7 @@ const STRATEGIES={
  runner:{name:"🏃 Trend Runner 3R",desc:"1h/4h trend runner · pullback entry at EMA zone · SL 1.5×ATR(1h) · TP 4.5×ATR = 3R · breakeven at 1R · max 2 trades/day · no entry before red-folder news",
    tfs:["15m","1h","4h"],weights:{"15m":0.15,"1h":0.35,"4h":0.4},atrTf:"1h",zoneTf:"1h",slMult:1.5,tpMult:4.5,chartIv:"60",aScore:65,needAlign:3}};
 let SMC=null;let MAGIC=null;let STRUCT=null;
-const ACTIVE_STRATEGIES=["smc","trend","magic"];
+const ACTIVE_STRATEGIES=["smc","trend"];
 let strategy=localStorage.getItem("mmb-strategy-v2")||"smc";
 if(!ACTIVE_STRATEGIES.includes(strategy))strategy="smc";
 function setStrategy(id){strategy=id;localStorage.setItem("mmb-strategy-v2",id);refresh();}
