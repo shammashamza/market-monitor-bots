@@ -95,6 +95,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 
 <section class="card" style="margin:14px 0"><h2>Trade status &amp; results</h2>
 <div class="tabs" id="periodTabs"></div>
+<section class="card" id="botActivity"><h2>🤖 Bot Activity · Live</h2><div id="botActivityBody">Loading bot activity…</div></section>
 <div id="results">Loading…</div></section>
 
 <h2>Pick your bot</h2>
@@ -884,6 +885,13 @@ async function adminStatus(id,status){await sbFetch("/rest/v1/profiles?id=eq."+i
       }catch(e){authMsg(e.message);}};
   }})();
 if(!window.__recovery)checkAuth();
+
+async function loadBotActivity(){try{const r=await fetch("activity.json?t="+Date.now());const a=await r.json();
+document.getElementById("botActivityBody").innerHTML=
+`<div class="grid"><div class="mini">Status<br><b>${a.status}</b></div><div class="mini">Gold<br><b>$${a.gold.price}</b> ${a.gold.change}%</div><div class="mini">Confidence<br><b>${a.gold.confidence}</b> · Grade ${a.gold.grade}</div><div class="mini">Paper balance<br><b>$${a.paper.balance}</b></div></div>
+<p style="opacity:.8">Scanner → News → Entry → Exit → Time Machine → Budget → Risk → Alerts · Paper only · Updated ${a.updated_qatar}</p>
+<ul>${a.events.map(e=>`<li>${e.time} — ${e.text}</li>`).join("")}</ul>`;}catch(e){document.getElementById("botActivityBody").textContent="Bot activity feed updating…";}}
+loadBotActivity();setInterval(loadBotActivity,60000);
 </script>
 </body>
 </html>

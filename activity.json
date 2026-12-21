@@ -1,0 +1,30 @@
+{
+  "status": "\ud83d\udfe2 Running \u00b7 paper only",
+  "updated_qatar": "2026-12-21 03:01 Qatar",
+  "gold": {
+    "price": 3673.03,
+    "change": "+0.41",
+    "confidence": "+6",
+    "grade": "C \u00b7 No trade"
+  },
+  "paper": {
+    "balance": 97.03,
+    "open": 0,
+    "closed": 5,
+    "wins": 1
+  },
+  "events": [
+    {
+      "time": "03:01",
+      "text": "Scanner: Gold $3,673.03, confidence +6, Grade C \u2014 no trade"
+    },
+    {
+      "time": "03:01",
+      "text": "Risk Manager: 1%/trade, max 2/day, A/A+ only \u2014 passed"
+    },
+    {
+      "time": "03:01",
+      "text": "11 Day Trader skills installed, broker paper-only"
+    }
+  ]
+}
