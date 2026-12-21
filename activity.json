@@ -1,9 +1,29 @@
 {
   "status": "\ud83d\udfe2 Running \u00b7 paper only",
-  "updated_qatar": "2026-12-21 03:01 Qatar",
+  "updated_qatar": "2026-12-21 03:10 Qatar",
+  "markets": {
+    "Gold": {
+      "price": 3689.0,
+      "change": 0.64,
+      "atr": 4.65,
+      "trend": "UP"
+    },
+    "US100": {
+      "price": 28182.25,
+      "change": 0.55,
+      "atr": 38.05,
+      "trend": "UP"
+    },
+    "S&P 500": {
+      "price": 7381.0,
+      "change": 0.12,
+      "atr": 6.2,
+      "trend": "UP"
+    }
+  },
   "gold": {
-    "price": 3673.03,
-    "change": "+0.41",
+    "price": 3689.0,
+    "change": 0.64,
     "confidence": "+6",
     "grade": "C \u00b7 No trade"
   },
@@ -13,18 +33,149 @@
     "closed": 5,
     "wins": 1
   },
+  "timemachine": {
+    "simulations": 10000,
+    "trades_per_run": 20,
+    "win_rate_assumed": "38%",
+    "median_balance": 98.19,
+    "p10_balance": 90.66,
+    "p90_balance": 103.56,
+    "note": "Simulation only \u2014 not a promise"
+  },
+  "roles": [
+    {
+      "icon": "\ud83d\udd0d",
+      "name": "Chart Scanner",
+      "status": "Done",
+      "task": "Scanned Gold, US100, S&P 500 (15m/1h/4h)",
+      "result": "Gold $3689.0 UP, US100 $28182.25, S&P $7381.0",
+      "time": "03:10"
+    },
+    {
+      "icon": "\ud83d\udcf0",
+      "name": "News Monitor",
+      "status": "Watching",
+      "task": "USD red/orange folder news, ForexFactory",
+      "result": "No trade during high-impact news window",
+      "time": "03:10"
+    },
+    {
+      "icon": "\ud83c\udfaf",
+      "name": "Entry Timer",
+      "status": "Waiting",
+      "task": "Pullback entry, Grade A/A+ only",
+      "result": "Next Gold long zone $3686.68 if grade improves",
+      "time": "03:10"
+    },
+    {
+      "icon": "\ud83d\udeaa",
+      "name": "Exit Planner",
+      "status": "Ready",
+      "task": "SL 1.5\u00d7ATR \u00b7 TP 2.5\u00d7ATR \u00b7 BE at +1R",
+      "result": "SL $3679.7 \u00b7 TP $3698.3 \u00b7 1.67R",
+      "time": "03:10"
+    },
+    {
+      "icon": "\u23f3",
+      "name": "Time Machine",
+      "status": "Done",
+      "task": "10,000 simulated sessions \u00d7 20 trades",
+      "result": "Median $98.19 \u00b7 10th $90.66 \u00b7 90th $103.56",
+      "time": "03:10"
+    },
+    {
+      "icon": "\ud83d\udcb0",
+      "name": "Budget Manager",
+      "status": "Done",
+      "task": "Position size from $97.03 paper balance",
+      "result": "Risk $0.97/trade (1%)",
+      "time": "03:10"
+    },
+    {
+      "icon": "\ud83d\udee1\ufe0f",
+      "name": "Risk Manager",
+      "status": "Passed",
+      "task": "Max 2 trades/day \u00b7 max loss 2%/day \u00b7 A/A+ only",
+      "result": "No rule broken, no open trade",
+      "time": "03:10"
+    },
+    {
+      "icon": "\ud83d\udd14",
+      "name": "Price Alerts",
+      "status": "Armed",
+      "task": "A/A+ pop-up + sound, news 30/15/5 min",
+      "result": "Waiting for Grade A setup",
+      "time": "03:10"
+    },
+    {
+      "icon": "\ud83d\udcca",
+      "name": "Earnings Analyst",
+      "status": "Watching",
+      "task": "US earnings/8-K for US100 & S&P names",
+      "result": "No earnings trade taken",
+      "time": "03:10"
+    },
+    {
+      "icon": "\ud83c\udfdb\ufe0f",
+      "name": "Pelosi Tracker",
+      "status": "Watching",
+      "task": "Congress STOCK Act disclosures",
+      "result": "No new filing acted on",
+      "time": "03:10"
+    },
+    {
+      "icon": "\ud83d\udce8",
+      "name": "Order Executor",
+      "status": "Paper only",
+      "task": "Broker execution locked to paper",
+      "result": "No live orders, no API keys",
+      "time": "03:10"
+    }
+  ],
   "events": [
     {
-      "time": "03:01",
-      "text": "Scanner: Gold $3,673.03, confidence +6, Grade C \u2014 no trade"
+      "time": "03:10",
+      "text": "Chart Scanner: Gold $3689.0 UP, US100 $28182.25, S&P $7381.0"
     },
     {
-      "time": "03:01",
-      "text": "Risk Manager: 1%/trade, max 2/day, A/A+ only \u2014 passed"
+      "time": "03:10",
+      "text": "News Monitor: No trade during high-impact news window"
     },
     {
-      "time": "03:01",
-      "text": "11 Day Trader skills installed, broker paper-only"
+      "time": "03:10",
+      "text": "Entry Timer: Next Gold long zone $3686.68 if grade improves"
+    },
+    {
+      "time": "03:10",
+      "text": "Exit Planner: SL $3679.7 \u00b7 TP $3698.3 \u00b7 1.67R"
+    },
+    {
+      "time": "03:10",
+      "text": "Time Machine: Median $98.19 \u00b7 10th $90.66 \u00b7 90th $103.56"
+    },
+    {
+      "time": "03:10",
+      "text": "Budget Manager: Risk $0.97/trade (1%)"
+    },
+    {
+      "time": "03:10",
+      "text": "Risk Manager: No rule broken, no open trade"
+    },
+    {
+      "time": "03:10",
+      "text": "Price Alerts: Waiting for Grade A setup"
+    },
+    {
+      "time": "03:10",
+      "text": "Earnings Analyst: No earnings trade taken"
+    },
+    {
+      "time": "03:10",
+      "text": "Pelosi Tracker: No new filing acted on"
+    },
+    {
+      "time": "03:10",
+      "text": "Order Executor: No live orders, no API keys"
     }
   ]
 }

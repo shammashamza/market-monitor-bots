@@ -95,7 +95,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 
 <section class="card" style="margin:14px 0"><h2>Trade status &amp; results</h2>
 <div class="tabs" id="periodTabs"></div>
-<section class="card" id="botActivity"><h2>🤖 Bot Activity · Live</h2><div id="botActivityBody">Loading bot activity…</div></section>
+<section class="card" id="botActivity"><h2>🤖 Your control room · Watch every trade, live</h2><div id="botActivityBody">Loading bot activity…</div></section>
 <div id="results">Loading…</div></section>
 
 <h2>Pick your bot</h2>
@@ -889,8 +889,10 @@ if(!window.__recovery)checkAuth();
 async function loadBotActivity(){try{const r=await fetch("activity.json?t="+Date.now());const a=await r.json();
 document.getElementById("botActivityBody").innerHTML=
 `<div class="grid"><div class="mini">Status<br><b>${a.status}</b></div><div class="mini">Gold<br><b>$${a.gold.price}</b> ${a.gold.change}%</div><div class="mini">Confidence<br><b>${a.gold.confidence}</b> · Grade ${a.gold.grade}</div><div class="mini">Paper balance<br><b>$${a.paper.balance}</b></div></div>
-<p style="opacity:.8">Scanner → News → Entry → Exit → Time Machine → Budget → Risk → Alerts · Paper only · Updated ${a.updated_qatar}</p>
-<ul>${a.events.map(e=>`<li>${e.time} — ${e.text}</li>`).join("")}</ul>`;}catch(e){document.getElementById("botActivityBody").textContent="Bot activity feed updating…";}}
+<div class="grid"><div class="mini">↗ Signal<br><b>Grade C · No trade</b><br>Entry with SL & TP when A/A+</div><div class="mini">🛡️ Stop loss<br><b>Planned before entry</b><br>1.5×ATR · TP 2.5×ATR</div><div class="mini">✓ Subscription<br><b>Active check on login</b><br>Admin controlled</div><div class="mini">24/7<br><b>Market monitoring</b><br>Paper only</div></div><p><b>Scan → Decide → Protect</b></p><p style="opacity:.8">All 11 bot roles · Paper only · Updated ${a.updated_qatar}</p>
+<div class="grid">${(a.roles||[]).map(x=>`<div class="mini" style="text-align:left">${x.icon} <b>${x.name}</b> · ${x.status}<br><span style="opacity:.8">${x.task}</span><br>${x.result}<br><span style="opacity:.6">${x.time} Qatar</span></div>`).join("")}</div>
+<h3>⏳ Time Machine</h3><p>${a.timemachine.simulations.toLocaleString()} simulations × ${a.timemachine.trades_per_run} trades · Median <b>$${a.timemachine.median_balance}</b> · 10th $${a.timemachine.p10_balance} · 90th $${a.timemachine.p90_balance}<br><span style="opacity:.7">${a.timemachine.note}</span></p>
+<h3>Bot terminal · live log</h3><div style="background:#000;color:#7CFC90;padding:12px;border-radius:12px;font-family:monospace;text-align:left"><div>$ python bot.py</div><div>[Bot] Connected ✓ Watching Gold / US100 / S&P 500…</div><ul>${a.events.map(e=>`<li>${e.time} — ${e.text}</li>`).join("")}</ul></div>`;}catch(e){document.getElementById("botActivityBody").textContent="Bot activity feed updating…";}}
 loadBotActivity();setInterval(loadBotActivity,60000);
 </script>
 </body>
