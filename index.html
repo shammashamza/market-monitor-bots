@@ -841,7 +841,7 @@ async function checkAuth(){
     let rows=await sbFetch("/rest/v1/profiles?select=*&id=eq."+user.id);
     if(!rows.length){rows=await sbFetch("/rest/v1/profiles",{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify({id:user.id,email:user.email})});}
     PROFILE=rows[0];PROFILE.username=(user.user_metadata&&(user.user_metadata.username||user.user_metadata.full_name||user.user_metadata.name))||PROFILE.username||PROFILE.email.split("@")[0];sbFetch("/rest/v1/profiles?id=eq."+PROFILE.id,{method:"PATCH",body:JSON.stringify({username:PROFILE.username})}).catch(()=>{});
-    if(el)el.innerHTML=PROFILE?`<button onclick="doLogout()" title="Logout" aria-label="Logout" style="position:absolute;top:14px;right:14px;font-size:18px;padding:4px 10px">⏻</button><b>👤 ${PROFILE.username}</b><br><span class="muted">${PROFILE.email}</span><br><span class="muted">Plan: ${PROFILE.plan} · ${PROFILE.status} · expires ${new Date(PROFILE.expires_at).toLocaleString()}</span>`:"";
+    if(el)el.innerHTML=PROFILE?`<button onclick="doLogout()" title="Logout" aria-label="Logout" style="position:absolute;top:14px;right:14px;font-size:18px;padding:4px 10px">⏻</button><img src="${PROFILE.avatar_url||'icon.png'}" style="width:52px;height:52px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:10px"><b>${PROFILE.username}</b> <label style="cursor:pointer;font-size:13px;text-decoration:underline">📷 Photo<input type="file" accept="image/*" style="display:none" onchange="uploadAvatar(this)"></label><br><span class="muted">${PROFILE.email}</span><br><span class="muted">Plan: ${PROFILE.plan} · ${PROFILE.status} · expires ${new Date(PROFILE.expires_at).toLocaleString()}</span>`:"";
     if(subActive()){document.getElementById("authGate").style.display="none";document.getElementById("adminBtn").style.display=PROFILE.is_admin?"":"none";if(PROFILE.is_admin)renderAdmin();}
     else{authMsg("Subscription expired/suspended. Contact admin to activate monthly/yearly.");showAuth();}
   }catch(e){TOKEN="";localStorage.removeItem("mmb-token");showAuth();authMsg("Session expired — please login again.");}
@@ -874,6 +874,7 @@ async function changePassword(){const pw=prompt("Enter new password (6+ characte
   if(!pw||pw.length<6)return;
   try{await sbFetch("/auth/v1/user",{method:"PUT",body:JSON.stringify({password:pw})});alert("Password updated. Use it next login.");}
   catch(e){alert(e.message);}}
+async function uploadAvatar(input){const f=input.files[0];if(!f)return;const img=new Image();img.onload=async()=>{const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d");const m=Math.min(img.width,img.height);x.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,256,256);const url=c.toDataURL("image/jpeg",0.85);try{await sbFetch("/rest/v1/profiles?id=eq."+PROFILE.id,{method:"PATCH",body:JSON.stringify({avatar_url:url})});PROFILE.avatar_url=url;checkAuth();alert("Profile image updated ✅");}catch(e){alert(e.message);}};img.src=URL.createObjectURL(f);}
 function doLogout(){TOKEN="";PROFILE=null;localStorage.removeItem("mmb-token");location.reload();}
 let ADMIN_USERS=[];
 async function renderAdmin(){
@@ -892,7 +893,7 @@ async function renderAdmin(){
    const expTxt=exp?exp.toLocaleDateString([],{timeZone:tz,day:"numeric",month:"short",year:"numeric"}):"—";
    const leftTxt=u.is_admin?"admin":(daysLeft===null?"":daysLeft<0?" · expired":daysLeft===0?" · expires today":" · "+daysLeft+"d left");
    const actions=u.is_admin?`<span class="muted">👑 Admin</span>`:`<span style="display:flex;gap:6px;flex-wrap:wrap"><button onclick="adminSet('${u.id}','monthly',30)">Monthly</button> <button onclick="adminSet('${u.id}','yearly',365)">Yearly</button> <button onclick="adminStatus('${u.id}','${u.status==="suspended"?"active":"suspended"}')">${u.status==="suspended"?"Activate":"Suspend"}</button></span>`;
-   return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line,#333);flex-wrap:wrap"><span style="flex:1 1 220px;min-width:0;word-break:break-all"><b>👤 ${u.username||u.email.split("@")[0]}</b>${u.is_admin?" 👑":""}<br><small class="muted">${u.email}<br>${u.plan} · ${u.status} · exp ${expTxt}${leftTxt}</small></span>${actions}</div>`;}).join("")||'<p class="muted">None</p>');}).join("");
+   return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line,#333);flex-wrap:wrap"><span style="flex:1 1 220px;min-width:0;word-break:break-all"><img src="${u.avatar_url||'icon.png'}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px"><b>${u.username||u.email.split("@")[0]}</b>${u.is_admin?" 👑":""}<br><small class="muted">${u.email}<br>${u.plan} · ${u.status} · exp ${expTxt}${leftTxt}</small></span>${actions}</div>`;}).join("")||'<p class="muted">None</p>');}).join("");
   }catch(e){document.getElementById("adminList").textContent=e.message;}
 }
 async function adminSet(id,plan,days){
