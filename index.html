@@ -879,6 +879,10 @@ let ADMIN_USERS=[];
 async function renderAdmin(){
   document.getElementById("adminPanel").style.display="block";
   try{const data=await sbFetch("/rest/v1/profiles?select=*&order=created_at.desc");ADMIN_USERS=data;
+  try{const known=JSON.parse(localStorage.getItem("mmb-known-users")||"null");
+   if(known){data.filter(u=>!u.is_admin&&!known.includes(u.id)).forEach(u=>phoneNotify("🆕 New sign-up",u.email+" · "+u.plan+" trial started"));}
+   localStorage.setItem("mmb-known-users",JSON.stringify(data.map(u=>u.id)));}catch(e){}
+  if(!window.__adminPoll)window.__adminPoll=setInterval(()=>{if(PROFILE&&PROFILE.is_admin)renderAdmin();},60000);
   const tz=(document.getElementById("tzSel")||{}).value||"Asia/Qatar";
   document.getElementById("adminList").innerHTML=data.map(u=>{
    const exp=u.expires_at?new Date(u.expires_at):null;
