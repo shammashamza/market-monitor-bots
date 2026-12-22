@@ -95,7 +95,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 
 <section class="card" style="margin:14px 0"><h2>Trade status &amp; results</h2>
 <div class="tabs" id="periodTabs"></div>
-<section class="card" id="botActivity"><h2>🤖 Your control room · Watch every trade, live</h2><img src="bots.webp" alt="Visual trading bots" style="width:100%;border-radius:16px;margin:8px 0"><div id="botActivityBody">Loading bot activity…</div></section>
+<section class="card" id="botActivity"><h2>🤖 Your control room · Watch every trade, live</h2><div style="background:#04150c;border-radius:16px;padding:12px;margin:8px 0"><h3 style="color:#7CFC90;margin:4px">📡 RADAR <span style="color:#22c55e">● LIVE</span></h3><canvas id="mmRadar" width="640" height="520" style="width:100%"></canvas><div id="mmRadarCap" style="color:#a7f3d0;text-align:center">Gold · US100 · S&P 500</div></div><div id="botActivityBody">Loading bot activity…</div></section>
 <div id="results">Loading…</div></section>
 
 <h2>Pick your bot</h2>
@@ -894,6 +894,16 @@ document.getElementById("botActivityBody").innerHTML=
 <h3>⏳ Time Machine</h3><p>${a.timemachine.simulations.toLocaleString()} simulations × ${a.timemachine.trades_per_run} trades · Median <b>$${a.timemachine.median_balance}</b> · 10th $${a.timemachine.p10_balance} · 90th $${a.timemachine.p90_balance}<br><span style="opacity:.7">${a.timemachine.note}</span></p>
 <h3>Bot terminal · live log</h3><div style="background:#000;color:#7CFC90;padding:12px;border-radius:12px;font-family:monospace;text-align:left"><div>$ python bot.py</div><div>[Bot] Connected ✓ Watching Gold / US100 / S&P 500…</div><ul>${a.events.map(e=>`<li>${e.time} — ${e.text}</li>`).join("")}</ul></div>`;}catch(e){document.getElementById("botActivityBody").textContent="Bot activity feed updating…";}}
 loadBotActivity();setInterval(loadBotActivity,60000);
+
+(function(){const c=document.getElementById("mmRadar");if(!c)return;const x=c.getContext("2d");let a=0;
+const pts=[["GOLD",.35,-.6,"#facc15"],["US100",.65,.2,"#38bdf8"],["SPX",-.55,.45,"#4ade80"]];
+function draw(){a+=.012;const W=c.width,H=c.height,cx=W/2,cy=H/2,R=Math.min(W,H)/2-30;
+x.fillStyle="#04150c";x.fillRect(0,0,W,H);
+for(let i=1;i<=4;i++){x.beginPath();x.arc(cx,cy,R*i/4,0,7);x.strokeStyle="rgba(74,222,128,.35)";x.stroke();}
+x.strokeStyle="rgba(74,222,128,.25)";x.beginPath();x.moveTo(cx-R,cy);x.lineTo(cx+R,cy);x.moveTo(cx,cy-R);x.lineTo(cx,cy+R);x.stroke();
+const g=x.createConicGradient?null:null;x.beginPath();x.moveTo(cx,cy);x.arc(cx,cy,R,a,a+.55);x.closePath();x.fillStyle="rgba(74,222,128,.18)";x.fill();
+pts.forEach(p=>{const px=cx+p[1]*R,py=cy+p[2]*R;x.beginPath();x.arc(px,py,9,0,7);x.fillStyle=p[3];x.fill();x.fillStyle="#fff";x.font="bold 20px sans-serif";x.fillText(p[0],px+14,py+6);});
+requestAnimationFrame(draw);}draw();})();
 </script>
 </body>
 </html>
