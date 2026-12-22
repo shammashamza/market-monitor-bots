@@ -883,13 +883,15 @@ async function renderAdmin(){
    localStorage.setItem("mmb-known-users",JSON.stringify(data.map(u=>u.id)));}catch(e){}
   if(!window.__adminPoll)window.__adminPoll=setInterval(()=>{if(PROFILE&&PROFILE.is_admin)renderAdmin();},60000);
   const tz=(document.getElementById("tzSel")||{}).value||"Asia/Qatar";
-  document.getElementById("adminList").innerHTML=data.map(u=>{
+  const groups=[["trial","🆓 Trial"],["monthly","📅 Monthly"],["yearly","👑 Yearly"]];
+  document.getElementById("adminList").innerHTML=groups.map(([plan,label])=>{const list=data.filter(u=>u.is_admin?plan==="yearly":u.plan===plan);
+   return `<h3 style="margin:16px 0 4px">${label} (${list.length})</h3>`+(list.map(u=>{
    const exp=u.expires_at?new Date(u.expires_at):null;
    const daysLeft=exp?Math.ceil((exp-Date.now())/864e5):null;
    const expTxt=exp?exp.toLocaleDateString([],{timeZone:tz,day:"numeric",month:"short",year:"numeric"}):"—";
    const leftTxt=u.is_admin?"admin":(daysLeft===null?"":daysLeft<0?" · expired":daysLeft===0?" · expires today":" · "+daysLeft+"d left");
    const actions=u.is_admin?`<span class="muted">👑 Admin</span>`:`<span style="display:flex;gap:6px;flex-wrap:wrap"><button onclick="adminSet('${u.id}','monthly',30)">Monthly</button> <button onclick="adminSet('${u.id}','yearly',365)">Yearly</button> <button onclick="adminStatus('${u.id}','${u.status==="suspended"?"active":"suspended"}')">${u.status==="suspended"?"Activate":"Suspend"}</button></span>`;
-   return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line,#333);flex-wrap:wrap"><span style="flex:1 1 220px;min-width:0;word-break:break-all"><b>${u.email}</b>${u.is_admin?" 👑":""}<br><small class="muted">${u.plan} · ${u.status} · exp ${expTxt}${leftTxt}</small></span>${actions}</div>`;}).join("")||"No subscribers yet.";
+   return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line,#333);flex-wrap:wrap"><span style="flex:1 1 220px;min-width:0;word-break:break-all"><b>${u.email}</b>${u.is_admin?" 👑":""}<br><small class="muted">${u.plan} · ${u.status} · exp ${expTxt}${leftTxt}</small></span>${actions}</div>`;}).join("")||'<p class="muted">None</p>');}).join("");
   }catch(e){document.getElementById("adminList").textContent=e.message;}
 }
 async function adminSet(id,plan,days){
