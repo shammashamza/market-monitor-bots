@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Market Monitor">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon.svg">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png" type="image/svg+xml">
 <title>Market Monitor Bots — Gold · US100</title>
 <meta name="description" content="AI market monitor for Gold and US100. Live signals, graded London/New York session setups, paper trading. No profit is guaranteed.">
 <style>
@@ -443,8 +443,8 @@ function updateTrades(){
 
 async function phoneNotify(title,body){try{playAlertSound();
  if(!window.Notification||Notification.permission!=="granted")return;
- if(navigator.serviceWorker){const r=await navigator.serviceWorker.getRegistration();if(r&&r.showNotification){await r.showNotification(title,{body,icon:"icon.svg",badge:"icon.svg",vibrate:[250,100,250,100,500],silent:false,renotify:true,tag:"mmb-alert"});return;}}
- new Notification(title,{body,icon:"icon.svg"});
+ if(navigator.serviceWorker){const r=await navigator.serviceWorker.getRegistration();if(r&&r.showNotification){await r.showNotification(title,{body,icon:"icon.png",badge:"icon.png",vibrate:[250,100,250,100,500],silent:false,renotify:true,tag:"mmb-alert"});return;}}
+ new Notification(title,{body,icon:"icon.png"});
 }catch(e){}}
 async function enableNotifications(){
  if(!window.Notification){alert("Notifications not supported here. On iPhone: Share → Add to Home Screen, open the app from there, then tap 🔔 Notify.");return;}
