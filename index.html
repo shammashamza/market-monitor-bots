@@ -98,7 +98,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 <section class="card" style="display:none"><h2>Trade status &amp; results</h2>
 <div class="tabs" id="periodTabs"></div>
 <div id="results">Loading…</div></section>
-<section class="card" id="botActivity"><h2>🤖 Your control room · Watch every trade, live</h2><div style="background:#04150c;border-radius:16px;padding:12px;margin:8px 0"><h3 style="color:#7CFC90;margin:4px">📡 RADAR <span style="color:#22c55e">● LIVE</span></h3><canvas id="mmRadar" width="640" height="520" style="width:100%"></canvas><div id="mmRadarCap" style="color:#a7f3d0;text-align:center">Gold · US100 · S&P 500</div></div><div id="botActivityBody" style="display:none">Loading bot activity…</div></section>
+<section class="card" id="botActivity"><h2>🤖 Your control room · Watch every trade, live</h2><div style="background:#04150c;border-radius:16px;padding:12px;margin:8px 0"><h3 style="color:#7CFC90;margin:4px">📡 RADAR <span style="color:#22c55e">● LIVE</span></h3><canvas id="mmRadar" width="1280" height="1040" style="width:100%"></canvas><div id="mmRadarCap" style="color:#a7f3d0;text-align:center">Gold · US100 · S&P 500</div></div><div id="botActivityBody" style="display:none">Loading bot activity…</div></section>
 
 <div style="display:none"><h2>Pick your bot</h2><div class="grid" id="bots"></div></div>
 
@@ -917,7 +917,7 @@ x.fillStyle="#04150c";x.fillRect(0,0,W,H);
 for(let i=1;i<=4;i++){x.beginPath();x.arc(cx,cy,R*i/4,0,7);x.strokeStyle="rgba(74,222,128,.35)";x.stroke();}
 x.strokeStyle="rgba(74,222,128,.25)";x.beginPath();x.moveTo(cx-R,cy);x.lineTo(cx+R,cy);x.moveTo(cx,cy-R);x.lineTo(cx,cy+R);x.stroke();
 const g=x.createConicGradient?null:null;x.beginPath();x.moveTo(cx,cy);x.arc(cx,cy,R,a,a+.55);x.closePath();x.fillStyle="rgba(74,222,128,.18)";x.fill();
-pts.forEach(p=>{const px=cx+p[1]*R,py=cy+p[2]*R;x.beginPath();x.arc(px,py,9,0,7);x.fillStyle=p[3];x.fill();x.fillStyle="#fff";x.font="bold 20px sans-serif";x.fillText(p[0],px+14,py+6);});
+pts.forEach(p=>{const px=cx+p[1]*R,py=cy+p[2]*R;x.beginPath();x.arc(px,py,9,0,7);x.shadowColor=p[3];x.shadowBlur=24;x.fillStyle=p[3];x.fill();x.shadowBlur=0;x.beginPath();x.arc(px,py,20,0,7);x.strokeStyle=p[3];x.stroke();x.fillStyle="#fff";x.font="bold 20px sans-serif";x.fillText(p[0],px+14,py+6);});
 requestAnimationFrame(draw);}draw();})();
 
 (function(){const body=document.getElementById("adminTabBody");
