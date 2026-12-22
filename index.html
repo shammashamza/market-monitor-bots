@@ -73,7 +73,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 <div class="wrap">
 <header>
   <div class="logo">Market Monitor <span>Bots</span></div>
-  <div style="display:flex;gap:8px;align-items:center"><div class="badge">● LIVE · Gold · US100 · paper trading</div><button id="refreshBtn" onclick="manualRefresh()" title="Refresh now">🔄 Refresh</button><button id="soundBtn" onclick="toggleSound()" title="Alert sound on/off">🔊 Sound</button><button id="themeBtn" onclick="toggleTheme()" title="Switch dark / light mode">☀️ Light</button></div>
+  <div style="display:flex;gap:8px;align-items:center"><div class="badge">● LIVE · Gold · US100 · paper trading</div><button id="refreshBtn" onclick="manualRefresh()" title="Refresh now">🔄 Refresh</button><button id="notifBtn" onclick="enableNotifications()" title="Phone notifications for alerts">🔔 Notify</button><button id="soundBtn" onclick="toggleSound()" title="Alert sound on/off">🔊 Sound</button><button id="themeBtn" onclick="toggleTheme()" title="Switch dark / light mode">☀️ Light</button></div>
 <div style="display:flex;gap:8px;align-items:center;margin:10px 0"><button onclick="document.getElementById('adminTab').style.display='flex'" style="padding:8px 16px;border-radius:999px;font-weight:700">👑 Admin</button><span id="liveClock" style="font-weight:700"></span></div>
 <section id="adminTab" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:1000;align-items:center;justify-content:center;padding:16px" onclick="if(event.target===this)this.style.display='none'"><div class="card" style="max-width:760px;width:100%;max-height:90vh;overflow:auto;padding:24px;border-radius:20px"><button style="float:right" onclick="document.getElementById('adminTab').style.display='none'">✕</button><h2 style="margin:0 0 4px">👑 Admin</h2><p class="muted" style="margin:0 0 16px">Subscription · Subscribers · Settings</p><div class="card" style="margin:0 0 14px;padding:14px"><h3 style="margin:0 0 8px">⚙️ Settings</h3><label>Time zone <select id="tzSel"><option>Asia/Qatar</option><option>Asia/Dubai</option><option>Asia/Kolkata</option><option>Europe/London</option><option>America/New_York</option><option>UTC</option></select></label></div><div id="adminTabBody" style="display:grid;gap:14px"></div></div></section>
 </header>
@@ -441,7 +441,24 @@ function updateTrades(){
     }}}
   if(changed)saveTrades(trades);
 }
-function showPopup(title,m,tr,note){
+
+async function phoneNotify(title,body){try{
+ if(!window.Notification||Notification.permission!=="granted")return;
+ if(navigator.serviceWorker){const r=await navigator.serviceWorker.getRegistration();if(r&&r.showNotification){await r.showNotification(title,{body,icon:"icon.svg",badge:"icon.svg",vibrate:[200,100,200]});return;}}
+ new Notification(title,{body,icon:"icon.svg"});
+}catch(e){}}
+async function enableNotifications(){
+ if(!window.Notification){alert("Notifications not supported here. On iPhone: Share → Add to Home Screen, open the app from there, then tap 🔔 Notify.");return;}
+ const perm=await Notification.requestPermission();
+ updateNotifBtn();
+ if(perm==="granted")phoneNotify("🔔 Market Monitor alerts on","Grade A/A+ setups and red-folder news will pop up on your phone.");
+ else alert("Notifications blocked. Enable them in your phone/browser settings for this site.");
+}
+function updateNotifBtn(){const b=document.getElementById("notifBtn");if(!b)return;
+ b.textContent=(window.Notification&&Notification.permission==="granted")?"🔔 On":"🔔 Notify";}
+if(navigator.serviceWorker)navigator.serviceWorker.register("sw.js").catch(()=>{});
+document.addEventListener("DOMContentLoaded",updateNotifBtn);
+function showPopup(title,m,tr,note){phoneNotify(title,(m?m.name+" ":"")+(note||""));
   document.getElementById("aplusBox").innerHTML=`
    <div class="big">${title}</div>
    <div class="sig ${tr.dir==="LONG"?"buy":"sell"}" style="font-size:22px">${m.name} ${tr.dir} · Grade ${tr.grade}</div>
@@ -585,8 +602,7 @@ function showAPlus(m,pl){
    <p class="muted" style="margin:10px 0 0">Paper-trading signal only. No profit is guaranteed.</p>`;
   document.getElementById("aplus").style.display="flex";
   playAlertSound();
-  if(window.Notification&&Notification.permission==="granted")
-    new Notification("⭐ "+pl.grade+" setup: "+m.name+" "+pl.dir,{body:"Entry "+fmt(pl.entry,m.dec)+" · SL "+fmt(pl.sl,m.dec)+" · TP "+fmt(pl.tp,m.dec)});
+  phoneNotify("⭐ "+pl.grade+" setup: "+m.name+" "+pl.dir,"Entry "+fmt(pl.entry,m.dec)+" · SL "+fmt(pl.sl,m.dec)+" · TP "+fmt(pl.tp,m.dec));
 }
 function closeAPlus(id){document.getElementById("aplus").style.display="none";
   if(id){selectMarket(id);document.getElementById("tv").scrollIntoView({behavior:"smooth"});}}
@@ -776,8 +792,7 @@ function showNewsPopup(e,mins){
    <p><button class="cta" style="width:100%" onclick="closeAPlus()">Got it</button></p>`;
   document.getElementById("aplus").style.display="flex";
   playAlertSound();
-  if(window.Notification&&Notification.permission==="granted")
-    new Notification("🗞️ High-impact news in "+mins+" min",{body:e.title+" ("+e.country+")"});
+  phoneNotify("🗞️ High-impact news in "+mins+" min",e.title+" ("+e.country+")");
 }
 function checkNewsPopup(){
   const now=Date.now();
