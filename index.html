@@ -442,9 +442,9 @@ function updateTrades(){
   if(changed)saveTrades(trades);
 }
 
-async function phoneNotify(title,body){try{
+async function phoneNotify(title,body){try{playAlertSound();
  if(!window.Notification||Notification.permission!=="granted")return;
- if(navigator.serviceWorker){const r=await navigator.serviceWorker.getRegistration();if(r&&r.showNotification){await r.showNotification(title,{body,icon:"icon.svg",badge:"icon.svg",vibrate:[200,100,200]});return;}}
+ if(navigator.serviceWorker){const r=await navigator.serviceWorker.getRegistration();if(r&&r.showNotification){await r.showNotification(title,{body,icon:"icon.svg",badge:"icon.svg",vibrate:[250,100,250,100,500],silent:false,renotify:true,tag:"mmb-alert"});return;}}
  new Notification(title,{body,icon:"icon.svg"});
 }catch(e){}}
 async function enableNotifications(){
