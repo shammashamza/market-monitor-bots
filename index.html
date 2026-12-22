@@ -860,16 +860,32 @@ async function changePassword(){const pw=prompt("Enter new password (6+ characte
   try{await sbFetch("/auth/v1/user",{method:"PUT",body:JSON.stringify({password:pw})});alert("Password updated. Use it next login.");}
   catch(e){alert(e.message);}}
 function doLogout(){TOKEN="";PROFILE=null;localStorage.removeItem("mmb-token");location.reload();}
+let ADMIN_USERS=[];
 async function renderAdmin(){
   document.getElementById("adminPanel").style.display="block";
-  try{const data=await sbFetch("/rest/v1/profiles?select=*&order=created_at.desc");
-  document.getElementById("adminList").innerHTML=data.map(u=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line,#333);flex-wrap:wrap"><span style="min-width:220px"><b>${u.email}</b>${u.is_admin?" 👑":""}<br><small class="muted">${u.plan} · ${u.status} · exp ${new Date(u.expires_at).toLocaleDateString()}</small></span>
-   <span style="display:flex;gap:6px;flex-wrap:wrap"><button onclick="adminSet('${u.id}','monthly',30)">Monthly</button> <button onclick="adminSet('${u.id}','yearly',365)">Yearly</button>
-   <button onclick="adminStatus('${u.id}','${u.status==="suspended"?"active":"suspended"}')">${u.status==="suspended"?"Activate":"Suspend"}</button></span></div>`).join("")||"No subscribers yet.";
+  try{const data=await sbFetch("/rest/v1/profiles?select=*&order=created_at.desc");ADMIN_USERS=data;
+  const tz=(document.getElementById("tzSel")||{}).value||"Asia/Qatar";
+  document.getElementById("adminList").innerHTML=data.map(u=>{
+   const exp=u.expires_at?new Date(u.expires_at):null;
+   const daysLeft=exp?Math.ceil((exp-Date.now())/864e5):null;
+   const expTxt=exp?exp.toLocaleDateString([],{timeZone:tz,day:"numeric",month:"short",year:"numeric"}):"—";
+   const leftTxt=u.is_admin?"admin":(daysLeft===null?"":daysLeft<0?" · expired":daysLeft===0?" · expires today":" · "+daysLeft+"d left");
+   const actions=u.is_admin?`<span class="muted">👑 Admin</span>`:`<span style="display:flex;gap:6px;flex-wrap:wrap"><button onclick="adminSet('${u.id}','monthly',30)">Monthly</button> <button onclick="adminSet('${u.id}','yearly',365)">Yearly</button> <button onclick="adminStatus('${u.id}','${u.status==="suspended"?"active":"suspended"}')">${u.status==="suspended"?"Activate":"Suspend"}</button></span>`;
+   return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line,#333);flex-wrap:wrap"><span style="flex:1 1 220px;min-width:0;word-break:break-all"><b>${u.email}</b>${u.is_admin?" 👑":""}<br><small class="muted">${u.plan} · ${u.status} · exp ${expTxt}${leftTxt}</small></span>${actions}</div>`;}).join("")||"No subscribers yet.";
   }catch(e){document.getElementById("adminList").textContent=e.message;}
 }
-async function adminSet(id,plan,days){await sbFetch("/rest/v1/profiles?id=eq."+id,{method:"PATCH",body:JSON.stringify({plan,status:"active",expires_at:new Date(Date.now()+days*864e5).toISOString()})});renderAdmin();}
-async function adminStatus(id,status){await sbFetch("/rest/v1/profiles?id=eq."+id,{method:"PATCH",body:JSON.stringify({status})});renderAdmin();}
+async function adminSet(id,plan,days){
+  const u=ADMIN_USERS.find(x=>x.id===id)||{};
+  const cur=u.expires_at?new Date(u.expires_at).getTime():0;
+  const base=(u.status==="active"&&cur>Date.now())?cur:Date.now();
+  const until=new Date(base+days*864e5);
+  if(!confirm("Set "+(u.email||"subscriber")+" to "+plan+" until "+until.toLocaleDateString()+"?"+(base>Date.now()?" (extends current expiry, remaining days kept)":"")))return;
+  await sbFetch("/rest/v1/profiles?id=eq."+id,{method:"PATCH",body:JSON.stringify({plan,status:"active",expires_at:until.toISOString()})});renderAdmin();}
+async function adminStatus(id,status){
+  const u=ADMIN_USERS.find(x=>x.id===id)||{};
+  if(u.is_admin)return;
+  if(!confirm((status==="suspended"?"Suspend ":"Activate ")+(u.email||"subscriber")+"?"))return;
+  await sbFetch("/rest/v1/profiles?id=eq."+id,{method:"PATCH",body:JSON.stringify({status})});renderAdmin();}
 
 // Password recovery link landing: #access_token=...&type=recovery
 (function(){const h=new URLSearchParams(location.hash.slice(1));
@@ -934,7 +950,7 @@ requestAnimationFrame(draw);}draw();})();
 document.querySelectorAll("section.card").forEach(x=>{if(/Subscription|Admin — Subscribers/.test(x.textContent))body.appendChild(x);});
 const sel=document.getElementById("tzSel");sel.value=localStorage.getItem("mm-tz")||"Asia/Qatar";
 function tick(){try{document.getElementById("liveClock").textContent="🕐 "+new Date().toLocaleTimeString("en-GB",{timeZone:sel.value,hour12:false})+" "+sel.value.split("/").pop();}catch(e){}}
-sel.onchange=()=>{localStorage.setItem("mm-tz",sel.value);tick();};tick();setInterval(tick,1000);})();
+sel.onchange=()=>{localStorage.setItem("mm-tz",sel.value);tick();if(typeof PROFILE!=="undefined"&&PROFILE&&PROFILE.is_admin&&typeof renderAdmin==="function")renderAdmin();};tick();setInterval(tick,1000);})();
 </script>
 </body>
 </html>
