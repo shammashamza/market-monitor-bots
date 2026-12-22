@@ -886,13 +886,13 @@ async function renderAdmin(){
   if(!window.__adminPoll)window.__adminPoll=setInterval(()=>{if(PROFILE&&PROFILE.is_admin)renderAdmin();},60000);
   const tz=(document.getElementById("tzSel")||{}).value||"Asia/Qatar";
   const groups=[["trial","🆓 Trial"],["monthly","📅 Monthly"],["yearly","👑 Yearly"]];
-  document.getElementById("adminList").innerHTML=groups.map(([plan,label])=>{const list=data.filter(u=>u.is_admin?plan==="yearly":u.plan===plan);
+  document.getElementById("adminList").innerHTML=groups.map(([plan,label])=>{const list=data.filter(u=>u.status!=="removed"&&(u.is_admin?plan==="yearly":u.plan===plan));
    return `<h3 style="margin:16px 0 4px">${label} (${list.length})</h3>`+(list.map(u=>{
    const exp=u.expires_at?new Date(u.expires_at):null;
    const daysLeft=exp?Math.ceil((exp-Date.now())/864e5):null;
    const expTxt=exp?exp.toLocaleDateString([],{timeZone:tz,day:"numeric",month:"short",year:"numeric"}):"—";
    const leftTxt=u.is_admin?"admin":(daysLeft===null?"":daysLeft<0?" · expired":daysLeft===0?" · expires today":" · "+daysLeft+"d left");
-   const actions=u.is_admin?`<span class="muted">👑 Admin</span>`:`<span style="display:flex;gap:6px;flex-wrap:wrap"><button onclick="adminSet('${u.id}','monthly',30)">Monthly</button> <button onclick="adminSet('${u.id}','yearly',365)">Yearly</button> <button onclick="adminStatus('${u.id}','${u.status==="suspended"?"active":"suspended"}')">${u.status==="suspended"?"Activate":"Suspend"}</button></span>`;
+   const actions=u.is_admin?`<span class="muted">👑 Admin</span>`:`<span style="display:flex;gap:6px;flex-wrap:wrap"><button onclick="adminSet('${u.id}','monthly',30)">Monthly</button> <button onclick="adminSet('${u.id}','yearly',365)">Yearly</button> <button onclick="adminStatus('${u.id}','${u.status==="suspended"?"active":"suspended"}')">${u.status==="suspended"?"Activate":"Suspend"}</button>${u.status==="suspended"?` <button style="background:#7f1d1d;color:#fff" onclick="adminRemove('${u.id}')">Remove</button>`:""}</span>`;
    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line,#333);flex-wrap:wrap"><span style="flex:1 1 220px;min-width:0;word-break:break-all"><img src="${u.avatar_url||'icon.png'}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px"><b>${u.username||u.email.split("@")[0]}</b>${u.is_admin?" 👑":""}<br><small class="muted">${u.email}<br>${u.plan} · ${u.status} · exp ${expTxt}${leftTxt}</small></span>${actions}</div>`;}).join("")||'<p class="muted">None</p>');}).join("");
   }catch(e){document.getElementById("adminList").textContent=e.message;}
 }
@@ -908,6 +908,13 @@ async function adminStatus(id,status){
   if(u.is_admin)return;
   if(!confirm((status==="suspended"?"Suspend ":"Activate ")+(u.email||"subscriber")+"?"))return;
   await sbFetch("/rest/v1/profiles?id=eq."+id,{method:"PATCH",body:JSON.stringify({status})});renderAdmin();}
+async function adminRemove(id){
+  const u=ADMIN_USERS.find(x=>x.id===id)||{};
+  if(u.is_admin){alert("Admin account cannot be removed.");return;}
+  if(u.status==="active"){alert("Active subscriber cannot be removed. Suspend the account first.");return;}
+  if(u.status!=="suspended"){alert("Only suspended subscribers can be removed.");return;}
+  if(!confirm("Remove "+(u.email||"subscriber")+" from subscribers? They will lose access."))return;
+  await sbFetch("/rest/v1/profiles?id=eq."+id,{method:"PATCH",body:JSON.stringify({status:"removed"})});renderAdmin();}
 
 // Password recovery link landing: #access_token=...&type=recovery
 (function(){const h=new URLSearchParams(location.hash.slice(1));
