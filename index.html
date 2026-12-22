@@ -95,8 +95,8 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 
 <section class="card" style="display:none"><h2>Trade status &amp; results</h2>
 <div class="tabs" id="periodTabs"></div>
-<section class="card" id="botActivity"><h2>🤖 Your control room · Watch every trade, live</h2><div style="background:#04150c;border-radius:16px;padding:12px;margin:8px 0"><h3 style="color:#7CFC90;margin:4px">📡 RADAR <span style="color:#22c55e">● LIVE</span></h3><canvas id="mmRadar" width="640" height="520" style="width:100%"></canvas><div id="mmRadarCap" style="color:#a7f3d0;text-align:center">Gold · US100 · S&P 500</div></div><div id="botActivityBody">Loading bot activity…</div></section>
 <div id="results">Loading…</div></section>
+<section class="card" id="botActivity"><h2>🤖 Your control room · Watch every trade, live</h2><div style="background:#04150c;border-radius:16px;padding:12px;margin:8px 0"><h3 style="color:#7CFC90;margin:4px">📡 RADAR <span style="color:#22c55e">● LIVE</span></h3><canvas id="mmRadar" width="640" height="520" style="width:100%"></canvas><div id="mmRadarCap" style="color:#a7f3d0;text-align:center">Gold · US100 · S&P 500</div></div><div id="botActivityBody">Loading bot activity…</div></section>
 
 <div style="display:none"><h2>Pick your bot</h2><div class="grid" id="bots"></div></div>
 
@@ -709,7 +709,7 @@ function chart(){
   s.onload=()=>new TradingView.widget({container_id:"tv_chart",symbol:m.chartSymbol||m.symbol,interval:chartIv,theme:curTheme(),style:"1",locale:"en",width:"100%",height:"100%",allow_symbol_change:false,hide_side_toolbar:false,studies:[{id:"STD;EMA",inputs:{length:9,source:"ohlc4"}},{id:"STD;VWAP",inputs:{anchorPeriod:"Session"}}],hide_volume:false,studies_overrides:{"volume.volume.visible":false,"vwap.vwap.visible":true,"vwap.vwap.color":"#38bdf8","vwap.vwap.linewidth":2}});
   document.head.appendChild(s);
 }
-function selectMarket(id){current=id;render();chart();}
+function selectMarket(id){current=id;render();chart();loadBotActivity();}
 function manualRefresh(){
   const b=document.getElementById("refreshBtn");
   if(b){b.disabled=true;b.textContent="⏳ Refreshing…";}
@@ -885,8 +885,27 @@ async function adminStatus(id,status){await sbFetch("/rest/v1/profiles?id=eq."+i
   }})();
 if(!window.__recovery)checkAuth();
 
-async function loadBotActivity(){const agents=[["SCAN","Trend + momentum scan"],["FUND","News / fundamentals"],["BOOK","Liquidity proxy"],["SKEPTIC","Veto weak setups"],["SIZER","1% risk sizing"],["UNLOAD","Exit / TP-SL plan"],["TIME MACHINE","10,000 simulations"],["STRUCTURE","SMC sweep + FVG + BOS"],["REGIME","Trend vs chop + session"],["JOURNAL","Learns from results"],["CORRELATION","DXY / cross-market"],["CANDLE","Reversal confirmation"],["SPREAD","Cost vs ATR check"]];
-document.getElementById("botActivityBody").innerHTML=`<h3>🤖 Agent Room · 13 votes · gate 9/13</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">${agents.map(a=>`<div class="mini" style="text-align:left"><b>${a[0]}</b><span style="float:right;background:#dcfce7;color:#166534;padding:2px 8px;border-radius:999px;font-weight:700">YES</span><br><span style="opacity:.8">${a[1]}</span><br>Paper only · Grade A/A+</div>`).join("")}</div>`;}
+async function loadBotActivity(){
+ const body=document.getElementById("botActivityBody"); if(!body)return;
+ const map={gold:"gold",us100:"nasdaq",spx:"spx"};
+ try{
+  const r=await fetch("https://shammashamza.github.io/routine-desk-bot/desk.json?t="+Date.now(),{cache:"no-store"});
+  if(!r.ok)throw new Error(r.status);
+  const d=await r.json();
+  const mk=(d.markets||[]).find(x=>x.id===map[current])||(d.markets||[])[0];
+  if(!mk||!mk.votes)throw new Error("no votes");
+  const esc=t=>String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const pill=v=>v==="LONG"?"background:#dcfce7;color:#166534":v==="SHORT"?"background:#fee2e2;color:#991b1b":v==="VETO"?"background:#991b1b;color:#fff":"background:#e5e7eb;color:#374151";
+  const when=new Date(d.generated_at).toLocaleString([],{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Qatar"});
+  body.innerHTML=`<h3>🤖 Agent Room · ${esc(mk.name)} · ${mk.agree}/13 agree · gate 9/13 · Grade ${esc(mk.grade)} · ${esc(mk.decision)}</h3>`
+   +`<p class="muted">Real votes from the Routine Desk scan at ${when} Qatar · paper only · Grade A/A+ only</p>`
+   +`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">`
+   +mk.votes.map(v=>`<div class="mini" style="text-align:left"><b>${esc(v.agent)}</b><span style="float:right;${pill(v.vote)};padding:2px 8px;border-radius:999px;font-weight:700">${esc(v.vote)}</span><br><span style="opacity:.8">${esc(v.role)} · ${v.conf}%</span><br>${esc(v.reason)}</div>`).join("")
+   +`</div>`;
+ }catch(e){
+  body.innerHTML=`<h3>🤖 Agent Room · 13 votes · gate 9/13</h3><p class="muted">Waiting for the next Routine Desk scan — no votes shown until real scan data loads.</p>`;
+ }
+}
 loadBotActivity();setInterval(loadBotActivity,60000);
 
 (function(){const c=document.getElementById("mmRadar");if(!c)return;const x=c.getContext("2d");let a=0;
