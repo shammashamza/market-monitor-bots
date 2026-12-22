@@ -863,8 +863,8 @@ function doLogout(){TOKEN="";PROFILE=null;localStorage.removeItem("mmb-token");l
 async function renderAdmin(){
   document.getElementById("adminPanel").style.display="block";
   try{const data=await sbFetch("/rest/v1/profiles?select=*&order=created_at.desc");
-  document.getElementById("adminList").innerHTML=data.map(u=>`<div class="kv"><span><b>${u.email}</b>${u.is_admin?" 👑":""}<br><small class="muted">${u.plan} · ${u.status} · exp ${new Date(u.expires_at).toLocaleDateString()}</small></span>
-   <span><button onclick="adminSet('${u.id}','monthly',30)">Monthly</button> <button onclick="adminSet('${u.id}','yearly',365)">Yearly</button>
+  document.getElementById("adminList").innerHTML=data.map(u=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line,#333);flex-wrap:wrap"><span style="min-width:220px"><b>${u.email}</b>${u.is_admin?" 👑":""}<br><small class="muted">${u.plan} · ${u.status} · exp ${new Date(u.expires_at).toLocaleDateString()}</small></span>
+   <span style="display:flex;gap:6px;flex-wrap:wrap"><button onclick="adminSet('${u.id}','monthly',30)">Monthly</button> <button onclick="adminSet('${u.id}','yearly',365)">Yearly</button>
    <button onclick="adminStatus('${u.id}','${u.status==="suspended"?"active":"suspended"}')">${u.status==="suspended"?"Activate":"Suspend"}</button></span></div>`).join("")||"No subscribers yet.";
   }catch(e){document.getElementById("adminList").textContent=e.message;}
 }
