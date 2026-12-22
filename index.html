@@ -74,6 +74,8 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 <header>
   <div class="logo">Market Monitor <span>Bots</span></div>
   <div style="display:flex;gap:8px;align-items:center"><div class="badge">● LIVE · Gold · US100 · paper trading</div><button id="refreshBtn" onclick="manualRefresh()" title="Refresh now">🔄 Refresh</button><button id="soundBtn" onclick="toggleSound()" title="Alert sound on/off">🔊 Sound</button><button id="themeBtn" onclick="toggleTheme()" title="Switch dark / light mode">☀️ Light</button></div>
+<div style="display:flex;gap:8px;align-items:center;margin:10px 0"><button onclick="document.getElementById('adminTab').style.display=document.getElementById('adminTab').style.display=='none'?'block':'none'" style="padding:8px 16px;border-radius:999px;font-weight:700">👑 Admin</button><span id="liveClock" style="font-weight:700"></span></div>
+<section class="card" id="adminTab" style="display:none;margin:10px 0"><h2>👑 Admin</h2><label>Time zone <select id="tzSel"><option>Asia/Qatar</option><option>Asia/Dubai</option><option>Asia/Kolkata</option><option>Europe/London</option><option>America/New_York</option><option>UTC</option></select></label><div id="adminTabBody"></div></section>
 </header>
 
 <h1>One signal. Two markets.<br>Zero emotion.</h1>
@@ -917,6 +919,12 @@ x.strokeStyle="rgba(74,222,128,.25)";x.beginPath();x.moveTo(cx-R,cy);x.lineTo(cx
 const g=x.createConicGradient?null:null;x.beginPath();x.moveTo(cx,cy);x.arc(cx,cy,R,a,a+.55);x.closePath();x.fillStyle="rgba(74,222,128,.18)";x.fill();
 pts.forEach(p=>{const px=cx+p[1]*R,py=cy+p[2]*R;x.beginPath();x.arc(px,py,9,0,7);x.fillStyle=p[3];x.fill();x.fillStyle="#fff";x.font="bold 20px sans-serif";x.fillText(p[0],px+14,py+6);});
 requestAnimationFrame(draw);}draw();})();
+
+(function(){const body=document.getElementById("adminTabBody");
+document.querySelectorAll("section.card").forEach(x=>{if(/Subscription|Admin — Subscribers/.test(x.textContent))body.appendChild(x);});
+const sel=document.getElementById("tzSel");sel.value=localStorage.getItem("mm-tz")||"Asia/Qatar";
+function tick(){try{document.getElementById("liveClock").textContent="🕐 "+new Date().toLocaleTimeString("en-GB",{timeZone:sel.value,hour12:false})+" "+sel.value.split("/").pop();}catch(e){}}
+sel.onchange=()=>{localStorage.setItem("mm-tz",sel.value);tick();};tick();setInterval(tick,1000);})();
 </script>
 </body>
 </html>
