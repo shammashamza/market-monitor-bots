@@ -86,7 +86,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 <div class="chartwrap"><div id="tv"><div id="tv_chart" style="height:100%"></div><div id="ladder"></div></div><aside id="signal" class="card">Loading signal…</aside></div>
 <div class="grid">
   <section class="card"><h2>AI Market Monitor</h2><div id="monitor">Loading…</div></section>
-  <section class="card"><h2>Session setups</h2><div id="setups">Loading…</div></section>
+  <section class="card" style="display:none"><h2>Session setups</h2><div id="setups">Loading…</div></section>
 </div>
 <section class="card" style="margin:14px 0"><h2>🗞️ Today's news — 🔴 high &amp; 🟠 medium impact</h2>
 <div id="newsEvents">Loading economic calendar…</div>
@@ -98,11 +98,10 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 <section class="card" id="botActivity"><h2>🤖 Your control room · Watch every trade, live</h2><div style="background:#04150c;border-radius:16px;padding:12px;margin:8px 0"><h3 style="color:#7CFC90;margin:4px">📡 RADAR <span style="color:#22c55e">● LIVE</span></h3><canvas id="mmRadar" width="640" height="520" style="width:100%"></canvas><div id="mmRadarCap" style="color:#a7f3d0;text-align:center">Gold · US100 · S&P 500</div></div><div id="botActivityBody">Loading bot activity…</div></section>
 <div id="results">Loading…</div></section>
 
-<h2>Pick your bot</h2>
-<div class="grid" id="bots"></div>
+<div style="display:none"><h2>Pick your bot</h2><div class="grid" id="bots"></div></div>
 
 <div class="grid">
-  <section class="card"><h2>Paper account</h2><div id="paper"></div>
+  <section class="card" style="display:none"><h2>Paper account</h2><div id="paper"></div>
   <p><small>Virtual money only. Stored in your browser on this device.</small></p></section>
   <section class="card"><h2>Subscription</h2><div id="subStatus">Loading…</div>
     <div class="kv"><span>Free trial</span><b>1 day</b></div>
