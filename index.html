@@ -388,7 +388,27 @@ function newsBlock(){
   }catch(err){}
   return null;
 }
+// Market bias: weighted timeframe reads (higher TF = more weight).
+// Opposite-bias trades still alert, but at HALF risk (0.5% instead of 1%).
+function marketBias(m){
+  const w={"3m":1,"5m":1,"15m":2,"1h":3,"4h":4};
+  let num=0,den=0;
+  for(const r of m.reads){if(w[r.label]){num+=r.score*w[r.label];den+=w[r.label];}}
+  const score=den?Math.round(num/den):0;
+  return {score,dir:score>0?"LONG":score<0?"SHORT":"NEUTRAL"};
+}
 function plan(m,stratId){
+  const pl=planInner(m,stratId);
+  const bias=marketBias(m);
+  pl.marketBias=bias;
+  pl.riskMult=1;
+  if((pl.grade==="A"||pl.grade==="A+")&&bias.dir!=="NEUTRAL"&&pl.dir!==bias.dir){
+    pl.biasAgainst=true;pl.riskMult=0.5;pl.size=pl.size/2;
+    pl.tf.label+=" · ⚠️ against market bias ("+bias.dir+" "+(bias.score>0?"+":"")+bias.score+") — HALF RISK";
+  }
+  return pl;
+}
+function planInner(m,stratId){
   stratId=stratId||strategy; const st=STRATEGIES[stratId];
   if(stratId==="smc"){
     const sig=(typeof SMC!=="undefined"&&SMC&&SMC.signals)?SMC.signals[m.id]:null;
@@ -505,6 +525,7 @@ function renderSignal(m){
    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${ACTIVE_STRATEGIES.map(id=>`<button onclick="setStrategy('${id}')" style="flex:1 1 30%;padding:8px 2px;font-size:13px;border-radius:8px;border:1px solid var(--border,#333);cursor:pointer;font-weight:${id===strategy?"800":"400"};background:${id===strategy?"var(--gold,#d4a017)":"transparent"};color:${id===strategy?"#111":"inherit"}">${STRATEGIES[id].name}</button>`).join("")}</div>
    <div class="muted" style="margin-bottom:8px">${STRATEGIES[strategy].desc}${(strategy==="scalp1"||strategy==="scalp3")&&m.id!=="gold"?"<br>⚠️ Scalp strategies are gold-only — no paper trade or pop-up on "+m.name+".":strategy==="indexvwap"&&m.id==="gold"?"<br>⚠️ Index EMA+VWAP is S&P 500/Nasdaq only — no paper trade or pop-up on Gold.":strategy==="magic"&&m.id!=="gold"?"<br>⚠️ Magic Lines is Gold only — no paper trade or pop-up on "+m.name+".":strategy==="bos"&&m.id!=="gold"?"<br>⚠️ SMSFX BOS 1m is Gold only — no paper trade or pop-up on "+m.name+".":""}</div>
    <div class="sig ${live?cls:"watch"}">${live?(pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT")+" · Grade "+pl.grade:"⚪ WAIT · Grade "+pl.grade+" — no trade (A/A+ only)"}</div>
+   <div class="muted">Market bias: <b style="color:${pl.marketBias&&pl.marketBias.dir==="LONG"?"var(--green)":pl.marketBias&&pl.marketBias.dir==="SHORT"?"var(--red)":"var(--muted)"}">${pl.marketBias?pl.marketBias.dir+" ("+(pl.marketBias.score>0?"+":"")+pl.marketBias.score+")":"—"}</b>${pl.biasAgainst?" · ⚠️ <b style=\"color:var(--gold)\">against bias — reduce risk to half (0.5%)</b>":""}</div>
    <div class="muted">${m.name} · ${STRATEGIES[strategy].name} confidence ${pl.score>0?"+":""}${pl.score}/100 · ${pl.aligned}/${pl.totalTf} timeframes aligned</div>
    <div>${pl.reads.map(r=>`<span class="chip" style="color:${r.score>0?"var(--green)":r.score<0?"var(--red)":"var(--muted)"}">${r.label} ${r.score>0?"▲ LONG":r.score<0?"▼ SHORT":"—"} ${r.score>0?"+":""}${r.score}</span>`).join("")}</div>
    <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px;margin:12px 0">
@@ -512,7 +533,7 @@ function renderSignal(m){
      <div class="card" style="padding:12px"><div class="muted">Reward : risk</div><div style="font-size:20px;font-weight:800">${pl.rr.toFixed(2)} : 1</div></div>
      <div class="card" style="padding:12px"><div class="muted">🛑 Stop-loss (${pl.slLabel||pl.slMult+"×ATR "+pl.atrTf})</div><div style="font-size:20px;font-weight:800;color:var(--red)">${fmt(pl.sl,m.dec)}</div><div class="muted">${fmt(pl.riskDist,m.dec)} pts</div></div>
      <div class="card" style="padding:12px"><div class="muted">✅ Take-profit (${pl.tpLabel||pl.tpMult+"×ATR "+pl.atrTf})</div><div style="font-size:20px;font-weight:800;color:var(--green)">${fmt(pl.tp,m.dec)}</div><div class="muted">${fmt(pl.tpDist,m.dec)} pts</div></div>
-     <div class="card" style="padding:12px"><div class="muted">Risk per trade</div><div style="font-size:20px;font-weight:800">1% = $1</div></div>
+     <div class="card" style="padding:12px"><div class="muted">Risk per trade${pl.biasAgainst?" ⚠️ half (against bias)":""}</div><div style="font-size:20px;font-weight:800">${pl.biasAgainst?"0.5% = $0.50":"1% = $1"}</div></div>
      <div class="card" style="padding:12px"><div class="muted">Position size</div><div style="font-size:20px;font-weight:800">${pl.size.toFixed(3)} units</div></div>
    </div>
    <p class="muted" style="margin:8px 0">📐 ${pl.tf.label}<br>Move SL to breakeven at ${pl.bePips?"+"+pl.bePips+" pips":"+1R"} (${fmt(pl.dir==="LONG"?pl.entry+pl.riskDist*(pl.beR||1):pl.entry-pl.riskDist*(pl.beR||1),m.dec)}). Max ${pl.maxDay||2} trades/day · max daily loss 2%. ${live?"Invalidated beyond stop-loss.":"Levels activate only when grade improves to A or A+."}</p>
@@ -667,7 +688,7 @@ function updateTrades(){
     const todayCount=trades.filter(t=>t.strategy===stratId&&(t.openedAt||0)>=dayStart.getTime()).length;
     if((pl.grade==="A"||pl.grade==="A+")&&(!pl.maxDay||todayCount<pl.maxDay)&&!newsBlock()){
       trades.push({id:m.id+"-"+stratId+"-"+pl.dir+"-"+(pl.zoneTime||Math.round(pl.entry*100))+(stratId==="bos"?"-tap"+(pl.tap||1):""),market:m.id,strategy:stratId,rr:pl.rr,dir:pl.dir,grade:pl.grade,entry:pl.entry,
-        sl:pl.sl,tp:pl.tp,size:pl.size,openedAt:Date.now(),status:"pending",be:false,beR:pl.beR||1,bePips:pl.bePips||null,zoneTime:pl.zoneTime||null,tap:pl.tap||null});
+        sl:pl.sl,tp:pl.tp,size:pl.size,openedAt:Date.now(),status:"pending",be:false,beR:pl.beR||1,bePips:pl.bePips||null,zoneTime:pl.zoneTime||null,tap:pl.tap||null,riskMult:pl.riskMult||1,biasAgainst:!!pl.biasAgainst});
       changed=true;open=trades[trades.length-1];}}
     if(!open)continue;
     const price=d.price;
@@ -725,6 +746,7 @@ function showPopup(title,m,tr,note){phoneNotify(title,(m?m.name+" ":"")+(note||"
    <div class="kv"><span>🎯 Entry</span><b>${fmt(tr.entry,m.dec)}</b></div>
    <div class="kv"><span>🛑 Stop-loss</span><b style="color:var(--red)">${fmt(tr.sl,m.dec)}</b></div>
    <div class="kv"><span>✅ Take-profit</span><b style="color:var(--green)">${fmt(tr.tp,m.dec)}</b></div>
+   ${tr.biasAgainst?'<div class="kv" style="color:var(--gold);font-weight:700"><span>⚠️ Against market bias</span><b>Half risk — 0.5%</b></div>':""}
    <p class="muted">${note}</p>
    <p><button class="cta" style="width:100%" onclick="closeAPlus('${m.id}')">View chart</button></p>`;
   document.getElementById("aplus").style.display="flex";
@@ -764,7 +786,7 @@ function openTradesHtml(){
   const dayStart=new Date();dayStart.setHours(0,0,0,0);
   const today=trades.filter(t=>t.closedAt&&t.closedAt>=dayStart.getTime());
   const tw=today.filter(t=>t.status==="win").length,tl=today.filter(t=>t.status==="loss").length,tb=today.filter(t=>t.status==="be").length;
-  const tNet=today.reduce((a,t)=>a+(t.resultR||0),0);
+  const tNet=today.reduce((a,t)=>a+(t.resultR||0)*(t.riskMult||1),0);
   let html='<div style="margin:16px 0 4px;font-weight:700">Open trades'+(running.length?" ("+running.length+")":"")+'</div>';
   html+='<div class="muted" style="margin:0 0 8px">Today: <b style="color:var(--green)">'+tw+'W</b> · <b style="color:var(--red)">'+tl+'L</b> · <b style="color:var(--gold)">'+tb+'BE</b> · Net '+(tNet>=0?"+":"")+tNet.toFixed(2)+'R</div>';
   html+=running.length?running.map(t=>{const d=DATA[t.market];
@@ -777,8 +799,8 @@ function openTradesHtml(){
     const bePrice=t.entry+(t.dir==="LONG"?1:-1)*Math.abs(t.entry-t.sl)*(t.beR||1);
     return `<div style="border:1px solid var(--border,#333);border-radius:12px;padding:12px;margin:8px 0">
      <div class="kv" style="border:none;padding:0"><span><b>${t.market.toUpperCase()} ${t.dir}</b> · ${t.status==="running"?"▶️ Running":"⏳ Pending"}</span>
-     <b style="color:${r>=0?"var(--green)":"var(--red)"}">${t.status==="running"?(r>=0?"+":"")+r.toFixed(2)+"R · $"+(r>=0?"+":"")+r.toFixed(2):""}</b></div>
-     <div class="muted" style="margin:2px 0 8px">${STRATEGIES[t.strategy||"trend"].name} · Grade ${t.grade}${isBos&&t.tap?" · tap "+t.tap:""}${t.be?" · 🛡️ breakeven set":""}</div>
+     <b style="color:${r>=0?"var(--green)":"var(--red)"}">${t.status==="running"?(r>=0?"+":"")+r.toFixed(2)+"R · $"+(r>=0?"+":"")+(r*(t.riskMult||1)).toFixed(2):""}</b></div>
+     <div class="muted" style="margin:2px 0 8px">${STRATEGIES[t.strategy||"trend"].name} · Grade ${t.grade}${isBos&&t.tap?" · tap "+t.tap:""}${t.be?" · 🛡️ breakeven set":""}${t.biasAgainst?" · ⚠️ half risk (against bias)":""}</div>
      <div class="pbar"><i style="width:${pctBar}%;background:${r>=0?"var(--green)":"var(--red)"}"></i></div>
      <div class="kv" style="border:none;padding:6px 0 0"><span class="muted">🎯 Entry</span><b>${fmt(t.entry,dec)}</b></div>
      <div class="kv" style="border:none;padding:2px 0"><span class="muted">📍 Now</span><b>${d?fmt(d.price,dec):"—"}</b></div>
@@ -802,7 +824,7 @@ function renderResults(){
         losses=closed.filter(t=>t.status==="loss").length,
         bes=closed.filter(t=>t.status==="be").length;
   const decided=wins+losses, pct=decided?Math.round(wins/decided*100):0;
-  const netR=closed.reduce((a,t)=>a+(t.resultR||0),0);
+  const netR=closed.reduce((a,t)=>a+(t.resultR||0)*(t.riskMult||1),0);
   const runningAll=trades.filter(t=>(t.status==="running"||t.status==="pending")&&MARKETS.some(m=>m.id===t.market));
   const running=runningAll.filter(t=>ACTIVE_STRATEGIES.includes(t.strategy||"trend"));
   const legacyOpen=runningAll.filter(t=>!ACTIVE_STRATEGIES.includes(t.strategy||"trend"));
@@ -826,12 +848,12 @@ function renderResults(){
     <div class="card"><div class="muted">📉 Worst trade</div><div class="price" style="color:var(--red)">${worstT.resultR>=0?"+":""}${worstT.resultR.toFixed(2)}R</div><div class="muted">${worstT.market.toUpperCase()} ${worstT.dir} · ${STRATEGIES[worstT.strategy||"trend"].name}</div></div></div>`;
   statsHtml+='<div style="margin:12px 0 4px;font-weight:700">By strategy · overall</div><div class="grid" style="margin:8px 0">'+ACTIVE_STRATEGIES.map(id=>{const c=trades.filter(t=>t.closedAt&&(t.strategy||"trend")===id);
     const w=c.filter(t=>t.status==="win").length,l=c.filter(t=>t.status==="loss").length,b=c.filter(t=>t.status==="be").length;
-    const nr=c.reduce((a,t)=>a+(t.resultR||0),0);
+    const nr=c.reduce((a,t)=>a+(t.resultR||0)*(t.riskMult||1),0);
     return `<div class="card"><div class="muted">${STRATEGIES[id].name}</div>
       <div class="price" style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</div>
       <div class="muted">${w}W · ${l}L · ${b}BE · ${w+l?Math.round(w/(w+l)*100)+"% win":"no trades"}</div></div>`}).join("")+'</div>';
   if(legacyClosed.length){const w=legacyClosed.filter(t=>t.status==="win").length,l=legacyClosed.filter(t=>t.status==="loss").length,b=legacyClosed.filter(t=>t.status==="be").length;
-    const nr=legacyClosed.reduce((a,t)=>a+(t.resultR||0),0);
+    const nr=legacyClosed.reduce((a,t)=>a+(t.resultR||0)*(t.riskMult||1),0);
     statsHtml+=`<div class="kv"><span class="muted">Legacy (removed strategies) · overall</span><b>${w}W · ${l}L · ${b}BE &nbsp; <span style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</span></b></div>`;}
   let html='';
   // whole-month calendar card + closed trades grouped by date
@@ -844,12 +866,12 @@ function renderResults(){
   for(let i=0;i<offset;i++)html+="<div></div>";
   let weekTrades=[];
   const flushWeek=()=>{const w=weekTrades.filter(t=>t.status==="win").length,l=weekTrades.filter(t=>t.status==="loss").length;
-    const nr=weekTrades.reduce((a,t)=>a+(t.resultR||0),0);
+    const nr=weekTrades.reduce((a,t)=>a+(t.resultR||0)*(t.riskMult||1),0);
     html+=`<div class="${nr>0?"win":nr<0?"loss":""}"><b>Week</b><br>${weekTrades.length?`${nr>=0?"+":""}${nr.toFixed(2)}R<br>${weekTrades.length} trades`:"·"}</div>`;weekTrades=[];};
   for(let i=0;i<mDays;i++){const dayStart=mStart+i*864e5,dayEnd=dayStart+864e5;
     const dc=trades.filter(t=>t.closedAt>=dayStart&&t.closedAt<dayEnd);
     const w=dc.filter(t=>t.status==="win").length,l=dc.filter(t=>t.status==="loss").length,b=dc.filter(t=>t.status==="be").length;
-    const nr=dc.reduce((a,t)=>a+(t.resultR||0),0);
+    const nr=dc.reduce((a,t)=>a+(t.resultR||0)*(t.riskMult||1),0);
     const cls=w&&!l?"win":l&&!w?"loss":dc.length?"be":"";
     const isToday=new Date(dayStart).toDateString()===now.toDateString();
     html+=`<div class="${cls} ${isToday?"today":""}"><b>${i+1}</b><br>${dc.length?`${w}W ${l}L${b?" "+b+"BE":""}<br>${nr>=0?"+":""}${nr.toFixed(2)}R`:"·"}</div>`;
@@ -866,7 +888,7 @@ function renderResults(){
       const dayLabel=new Date(t.closedAt).toLocaleString([],{weekday:"short",day:"numeric",month:"short",year:"numeric"});
       if(dayLabel!==lastDay){lastDay=dayLabel;
         const dc=monthClosed.filter(x=>new Date(x.closedAt).toDateString()===new Date(t.closedAt).toDateString());
-        const nr=dc.reduce((a,x)=>a+(x.resultR||0),0);
+        const nr=dc.reduce((a,x)=>a+(x.resultR||0)*(x.riskMult||1),0);
         closedHtml+=`<div class="kv" style="margin-top:10px"><span><b>${dayLabel}</b></span><b style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</b></div>`;}
       closedHtml+=`<div class="kv"><span>${t.status==="win"?"WIN":t.status==="be"?"BE":"LOSS"} · ${t.market.toUpperCase()} ${t.dir} · ${STRATEGIES[t.strategy||"trend"].name} · ${new Date(t.closedAt).toLocaleString([],{hour:"2-digit",minute:"2-digit",hour12:false})}</span><b style="color:${t.resultR>=0?"var(--green)":"var(--red)"}">${t.resultR>=0?"+":""}${t.resultR.toFixed(2)}R</b></div>`;
     }
@@ -897,14 +919,15 @@ function showAPlus(m,pl){
    <div class="kv"><span>🎯 Entry</span><b>${fmt(pl.entry,m.dec)}</b></div>
    <div class="kv"><span>🛑 Stop-loss</span><b style="color:var(--red)">${fmt(pl.sl,m.dec)}</b></div>
    <div class="kv"><span>✅ Take-profit</span><b style="color:var(--green)">${fmt(pl.tp,m.dec)}</b></div>
-   <div class="kv"><span>Reward:risk · size @1% risk</span><b>${pl.rr.toFixed(2)} · ${pl.size.toFixed(3)} units</b></div>
+   ${pl.biasAgainst?'<div class="kv" style="color:var(--gold);font-weight:700"><span>⚠️ Against market bias</span><b>Reduce risk to HALF — 0.5%</b></div>':""}
+   <div class="kv"><span>Reward:risk · size @${pl.biasAgainst?"0.5% (half)":"1%"} risk</span><b>${pl.rr.toFixed(2)} · ${pl.size.toFixed(3)} units</b></div>
    <p style="display:flex;gap:8px;margin:16px 0 0">
      <button class="cta" style="flex:1" onclick="closeAPlus('${m.id}')">View chart</button>
      <button style="flex:1" onclick="closeAPlus()">Dismiss</button></p>
    <p class="muted" style="margin:10px 0 0">Paper-trading signal only. No profit is guaranteed.</p>`;
   document.getElementById("aplus").style.display="flex";
   playAlertSound();
-  phoneNotify("⭐ "+pl.grade+" setup: "+m.name+" "+pl.dir,"Entry "+fmt(pl.entry,m.dec)+" · SL "+fmt(pl.sl,m.dec)+" · TP "+fmt(pl.tp,m.dec));
+  phoneNotify("⭐ "+pl.grade+" setup: "+m.name+" "+pl.dir,"Entry "+fmt(pl.entry,m.dec)+" · SL "+fmt(pl.sl,m.dec)+" · TP "+fmt(pl.tp,m.dec)+(pl.biasAgainst?" · ⚠️ AGAINST BIAS — HALF RISK 0.5%":""));
 }
 function closeAPlus(id){document.getElementById("aplus").style.display="none";
   if(id){selectMarket(id);document.getElementById("tv").scrollIntoView({behavior:"smooth"});}}
@@ -958,7 +981,7 @@ function render(){
    <div class="card"><h3>${x.bot}</h3><p class="muted">${x.name} (${x.label}) · 1% risk/trade · SL 1.5×ATR · TP 2.5×ATR · max 2 trades/day</p>
    <div class="sig ${d?d.signal.toLowerCase():"watch"}">${d?d.signal+" "+(d.score>0?"+":"")+d.score:"—"}</div></div>`}).join("");
   let paper=JSON.parse(localStorage.getItem("mmb-paper-v2")||'{"balance":100,"note":"Starting paper balance $100 · 1% risk = $1 per trade"}');
-  const closedNet=getTrades().filter(t=>t.closedAt).reduce((a,t)=>a+(t.resultR||0),0);
+  const closedNet=getTrades().filter(t=>t.closedAt).reduce((a,t)=>a+(t.resultR||0)*(t.riskMult||1),0);
   paper={balance:100+closedNet,note:"Starting balance $100 · 1% risk = $1/trade · balance moves with closed paper trades"};
   document.getElementById("paper").innerHTML=
     `<div class="kv"><span>Paper balance</span><b>$${fmt(paper.balance)}</b></div><p class="muted">${paper.note}</p>`;
