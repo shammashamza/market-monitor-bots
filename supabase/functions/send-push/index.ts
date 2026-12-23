@@ -37,7 +37,23 @@ async function claimEvent(key: string): Promise<boolean> {
   return !error; // duplicate key -> already sent
 }
 
+// Telegram mirror: same alerts to Shammas's Telegram bot (if secrets set).
+async function telegramSend(title: string, body: string) {
+  const token = Deno.env.get("TELEGRAM_BOT_TOKEN");
+  const chatId = Deno.env.get("TELEGRAM_CHAT_ID");
+  if (!token || !chatId) return false;
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text: `${title}\n${body}` }),
+    });
+    return r.ok;
+  } catch { return false; }
+}
+
 async function broadcast(title: string, body: string, tag: string) {
+  const telegram = await telegramSend(title, body);
   const v = await vapid();
   webpush.setVapidDetails("mailto:admin@market-monitor.app", v.vapid_public, v.vapid_private);
   const { data: subs } = await db.from("push_subscriptions").select("*");
@@ -58,7 +74,7 @@ async function broadcast(title: string, body: string, tag: string) {
       }
     }
   }
-  return { sent, pruned, total: subs?.length ?? 0 };
+  return { sent, pruned, total: subs?.length ?? 0, telegram };
 }
 
 async function inNewsWindow(): Promise<boolean> {
