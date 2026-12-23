@@ -1102,7 +1102,12 @@ async function refresh(){
 }
 startBosFeed();refresh();chart();setInterval(refresh,60000);
 if(new URLSearchParams(location.search).get("test")==="aplus")
-  setTimeout(()=>{const m=DATA[current];if(m)showAPlus(m,plan(m));},2500);
+  setTimeout(()=>{const m=DATA[current];if(m){const pl=plan(m);showAPlus(m,pl);
+    // Test push + Telegram: unique key so server dedupe never blocks the test.
+    fetch(SUPABASE_URL+"/functions/v1/send-push",{method:"POST",
+      headers:{"apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"},
+      body:JSON.stringify({type:"setup",key:"test-"+Date.now(),title:"🔔 TEST ALERT — Market Monitor",
+        body:"Closed-app push + Telegram working. "+m.name+" "+pl.dir+" Grade "+pl.grade})}).catch(()=>{});}},2500);
 if(new URLSearchParams(location.search).get("test")==="fulltp")
   setTimeout(()=>{const m=DATA.gold||{name:"Gold",dec:2,price:3642.50};
     const entry=Math.round((m.price-10)*100)/100;
