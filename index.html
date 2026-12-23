@@ -209,7 +209,7 @@ const STRATEGIES={
    tfs:["5m","15m"],weights:{"5m":0.7,"15m":0.3},atrTf:"5m",zoneTf:"5m",slMult:1.5,tpMult:1.5,chartIv:"3",aScore:60,needAlign:2},
  smc:{name:"🧠 SMC Sweep + FVG 3R",desc:"Gold 1H · Nasdaq 15m · S&P 500 15m · liquidity sweep + BOS + Fair Value Gap · limit entry at FVG midpoint on retrace · SL beyond sweep · TP 3R · backtest 3y 1H: Gold +93R · Nasdaq +84R · S&P +142R · signal updates every 15 min",
    tfs:["15m"],weights:{"15m":1},atrTf:"15m",zoneTf:"15m",slMult:1,tpMult:3,chartIv:"15",aScore:60,needAlign:1},
- bos:{name:"⚡ SMSFX BOS 1m",desc:"Gold only · 1m BOS full-candle zone · price leaves zone, then limit entry on retrace to zone edge · SL 30 pips ($3.00) · TP 100 pips ($10.00) · breakeven at +55 pips · 1st zone tap Grade A+ · 2nd tap Grade A · after 2 taps zone ignored, no alert · no entries in consolidation · bias aligned · max 5 paper trades/day · live 1m feed in app",
+ bos:{name:"⚡ SMSFX BOS 1m",desc:"Gold only · 1m BOS full-candle zone · price leaves zone, then limit entry on retrace to zone edge · SL 30 pips ($3.00), 40 pips if zone wider than 30 pips · TP 100 pips ($10.00) · breakeven at +55 pips · 1st zone tap Grade A+ · 2nd tap Grade A · after 2 taps zone ignored, no alert · no entries in consolidation · bias aligned · max 5 paper trades/day · live 1m feed in app",
    tfs:["3m","5m","15m","1h","4h"],weights:{"3m":0.15,"5m":0.2,"15m":0.25,"1h":0.2,"4h":0.2},atrTf:"1m",zoneTf:"1m",slMult:30,tpMult:100,chartIv:"1",aScore:60,needAlign:3},
  magic:{name:"🪄 Magic Lines (Gold)",desc:"Gold only · 1h swing high/low lines · buy lower lines, sell upper lines · 15m signal candle entry · TP opposite lines · backtest 60d max2/day: 29.9% wins, +30.2R · signal updates every 15 min",
    tfs:["15m"],weights:{"15m":1},atrTf:"15m",zoneTf:"15m",slMult:1,tpMult:3,chartIv:"15",aScore:60,needAlign:1},
@@ -279,7 +279,10 @@ function bosCompute(candles){
   }
   if(!setup)return null;
   const long=setup.dir==="LONG";
-  setup.sl=long?setup.entry-SL:setup.entry+SL;
+  // Wide zone (>30 pips tall) gets a 40-pip stop instead of 30.
+  setup.zonePips=(setup.zoneTop-setup.zoneBot)/0.10;
+  setup.slPips=setup.zonePips>30?40:30;
+  setup.sl=long?setup.entry-setup.slPips*0.10:setup.entry+setup.slPips*0.10;
   setup.tp=long?setup.entry+TP:setup.entry-TP;
   // Tap counting: price must leave the zone (close beyond edge), then a
   // retrace to the entry edge = one tap. Max 2 taps per zone:
@@ -422,9 +425,9 @@ function plan(m,stratId){
     const score=(dir==="SHORT"?-1:1)*(grade==="C"?0:aligned*15+(sig&&sig.status==="armed"?10:0));
     return {dir,aligned,grade,entry,sl,tp,size:riskDist?1/riskDist:0,riskDist,tpDist:Math.abs(tp-entry),
       tf:{iv:"1",label:st.name+" · "+stateTxt+" · bias "+aligned+"/5 · feed "+(feedAge==null?"—":feedAge+"s ago")+" · chart 1m"},
-      atr:r1?r1.atr:0,score,reads:biasReads,strategy:stratId,rr:100/30,slMult:30,tpMult:100,atrTf:"1m",totalTf:5,
-      beR:55/30,bePips:55,maxDay:5,zoneTime:sig?sig.zoneTime:null,tap:sig?sig.tap:1,
-      slLabel:"30 pips",tpLabel:"100 pips"};
+      atr:r1?r1.atr:0,score,reads:biasReads,strategy:stratId,rr:100/(sig?sig.slPips:30),slMult:sig?sig.slPips:30,tpMult:100,atrTf:"1m",totalTf:5,
+      beR:55/(sig?sig.slPips:30),bePips:55,maxDay:5,zoneTime:sig?sig.zoneTime:null,tap:sig?sig.tap:1,
+      slLabel:(sig?sig.slPips:30)+" pips",tpLabel:"100 pips"};
   }
   if(stratId==="magic"){
     const sig=(typeof MAGIC!=="undefined"&&MAGIC)?MAGIC.signal:null;
