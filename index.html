@@ -723,7 +723,13 @@ function dedupeTrades(list){
   const rank={pending:1,running:2,expired:3,win:4,loss:4,be:4};
   const seen=new Map();
   for(const t of list){
-    const key=t.market+"|"+(t.strategy||"trend")+"|"+t.dir+"|"+(t.zoneTime||Math.round(t.entry*10));
+    const isOpen=t.status==="pending"||t.status==="running";
+    // One open trade per market+strategy+direction by design: local and
+    // server copies of the same SMC/Trend/BOS setup collapse to one card
+    // even when their entry prices differ slightly between devices.
+    const key=isOpen
+      ? "open|"+t.market+"|"+(t.strategy||"trend")+"|"+t.dir
+      : t.market+"|"+(t.strategy||"trend")+"|"+t.dir+"|"+(t.zoneTime||Math.round(t.entry*10));
     const prev=seen.get(key);
     if(!prev){seen.set(key,t);continue;}
     const score=x=>(rank[x.status]||0)*10+(x.be?1:0);
