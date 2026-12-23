@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 # displacement -> limit entry at FVG midpoint on retrace, SL beyond sweep
 # extreme, TP 3R. Per-market timeframe from backtests:
 #   Gold 1H (3y +93R), Nasdaq 15m (60d +35R), S&P 500 15m (60d +29R)
+#   Session filter 08-21 UTC GOLD ONLY (backtest 2026-12-24: helps Gold,
+#   kills US100); US100/S&P signals allowed all hours.
 MARKETS = {
     "gold":  ("GC=F", "60m", "3mo", 24),   # valid 24h for retrace
     "us100": ("NQ=F", "15m", "5d", 6),     # valid 6h
@@ -20,7 +22,7 @@ def fetch(sym, interval, range_):
     return [(t, q["open"][i], q["high"][i], q["low"][i], q["close"][i])
             for i, t in enumerate(ts) if q["close"][i] is not None]
 
-def detect(rows, valid_hours):
+def detect(rows, valid_hours, session_filter=True):
     hi, lo = [], []
     for i in range(2, len(rows) - 2):
         if all(rows[i][2] > rows[i + j][2] for j in (-2, -1, 1, 2)): hi.append((i, rows[i][2]))
@@ -41,7 +43,7 @@ def detect(rows, valid_hours):
     scan = valid_hours * 4 if valid_hours <= 6 else 32
     for i in range(max(60, len(rows) - scan - 8), len(rows) - 1):
         dt = datetime.fromtimestamp(rows[i][0], timezone.utc)
-        if not (8 <= dt.hour < 21):
+        if session_filter and not (8 <= dt.hour < 21):
             continue
         pools_hi = [p for p in hi if i - 96 <= p[0] <= i - 3]
         pools_lo = [p for p in lo if i - 96 <= p[0] <= i - 3]
@@ -106,7 +108,7 @@ for mid, (sym, iv, rg, valid_h) in MARKETS.items():
     try:
         rows = fetch(sym, iv, rg)
         prices[mid] = rows[-1][4]
-        sig = detect(rows, valid_h)
+        sig = detect(rows, valid_h, session_filter=(mid == "gold"))
         if sig:
             ap = app_price(mid)
             if ap:
