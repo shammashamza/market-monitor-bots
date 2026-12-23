@@ -306,7 +306,24 @@ function bosCompute(candles){
   return setup;
 }
 // BOS-ENGINE-END
-let BOS_CANDLES=[],BOS_STATE=null,BOS_LAST_CLOSE=null,BOS_OFFSET=0,BOS_FEED_AT=0,BOS_WS=null,BOS_EP=0,BOS_LIVE_T=0;
+let BOS_CANDLES=[],BOS_STATE=null,BOS_LAST_CLOSE=null,BOS_OFFSET=0,BOS_OFFSET_SET=false,BOS_FEED_AT=0,BOS_WS=null,BOS_EP=0,BOS_LIVE_T=0;
+// Entry/SL/TP freeze: the Deriv->app price offset is locked when a zone
+// is created and stays fixed while that zone is active, so the displayed
+// entry price never drifts. A new zone locks a fresh offset.
+let BOS_LOCK={zoneTime:null,off:0};
+function bosLockFor(state){
+  // If a pending/running trade already exists for this zone (e.g. after
+  // reload), lock to its entry so display always matches the trade.
+  try{
+    const t=(typeof trades!=="undefined"?trades:[]).find(x=>x.strategy==="bos"&&x.zoneTime===state.zoneTime&&(x.status==="pending"||x.status==="running"));
+    if(t)return {zoneTime:state.zoneTime,off:t.entry-state.entry};
+  }catch(e){}
+  return {zoneTime:state.zoneTime,off:BOS_OFFSET||0};
+}
+function bosOff(){
+  if(BOS_STATE&&BOS_LOCK.zoneTime===BOS_STATE.zoneTime)return BOS_LOCK.off;
+  return BOS_OFFSET||0;
+}
 const BOS_EPS=["wss://api.derivws.com/trading/v1/options/ws/public","wss://ws.derivws.com/websockets/v3?app_id=1089"];
 function bosRecompute(){
   if(!BOS_CANDLES.length)return;
@@ -314,6 +331,9 @@ function bosRecompute(){
   const closed=BOS_CANDLES.filter(c=>c.t+60<=nowSec);
   BOS_STATE=bosCompute(closed.length?closed:BOS_CANDLES);
   BOS_LAST_CLOSE=BOS_CANDLES[BOS_CANDLES.length-1].c;
+  if(BOS_STATE&&BOS_OFFSET_SET&&BOS_LOCK.zoneTime!==BOS_STATE.zoneTime){
+    BOS_LOCK=bosLockFor(BOS_STATE);
+  }
 }
 function startBosFeed(){
   if(BOS_WS&&(BOS_WS.readyState===0||BOS_WS.readyState===1))return;
@@ -337,7 +357,7 @@ function startBosFeed(){
       // instead of waiting for the 60s app refresh.
       if(DATA.gold&&Date.now()-BOS_LIVE_T>5000&&isOpenAt(new Date())){
         BOS_LIVE_T=Date.now();
-        DATA.gold.price=b.c+BOS_OFFSET;
+        DATA.gold.price=b.c+bosOff();
         updateTrades(); checkAPlus();
         if(strategy==="bos"&&current==="gold")renderSignal(DATA.gold);
       }
@@ -372,7 +392,7 @@ function plan(m,stratId){
     const stale=!BOS_FEED_AT||feedAge>180;
     const dir=sig?sig.dir:"LONG";
     const aligned=biasReads.filter(r=>(r.score<0)===(dir==="SHORT")).length;
-    const off=BOS_OFFSET||0;
+    const off=bosOff();
     const entry=sig?sig.entry+off:m.price;
     const sl=sig?sig.sl+off:(dir==="SHORT"?m.price+3:m.price-3);
     const tp=sig?sig.tp+off:(dir==="SHORT"?m.price-10:m.price+10);
@@ -950,7 +970,8 @@ function manualRefresh(){
 }
 async function refresh(){
   for(const m of MARKETS){try{DATA[m.id]=await fetchMarket(m);}catch(e){console.warn(m.id,e);}}
-  if(BOS_LAST_CLOSE&&DATA.gold)BOS_OFFSET=clamp(DATA.gold.price-BOS_LAST_CLOSE,-5,5);
+  if(BOS_LAST_CLOSE&&DATA.gold){BOS_OFFSET=clamp(DATA.gold.price-BOS_LAST_CLOSE,-5,5);BOS_OFFSET_SET=true;
+    if(BOS_STATE&&BOS_LOCK.zoneTime!==BOS_STATE.zoneTime)BOS_LOCK=bosLockFor(BOS_STATE);}
   try{SMC=await (await fetch("smc.json?t="+Date.now())).json();}catch(e){}
   try{MAGIC=await (await fetch("magic.json?t="+Date.now())).json();}catch(e){}
   try{STRUCT=await (await fetch("structure.json?t="+Date.now())).json();}catch(e){}
