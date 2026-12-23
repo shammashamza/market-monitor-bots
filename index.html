@@ -716,8 +716,23 @@ function periodStart(p){const d=new Date();d.setHours(0,0,0,0);
   if(p==="month")d.setDate(1);
   return d.getTime();}
 function updateOpenTrades(){const ot=document.getElementById("openTrades");if(ot)ot.innerHTML=openTradesHtml();}
+function dedupeTrades(list){
+  // Same setup can arrive twice (local trade + server trade from another
+  // device, older id without tap suffix). Keep one: running over pending,
+  // breakeven-set over not, then latest.
+  const rank={pending:1,running:2,expired:3,win:4,loss:4,be:4};
+  const seen=new Map();
+  for(const t of list){
+    const key=t.market+"|"+(t.strategy||"trend")+"|"+t.dir+"|"+(t.zoneTime||Math.round(t.entry*10));
+    const prev=seen.get(key);
+    if(!prev){seen.set(key,t);continue;}
+    const score=x=>(rank[x.status]||0)*10+(x.be?1:0);
+    if(score(t)>score(prev)||(score(t)===score(prev)&&(t.openedAt||0)>(prev.openedAt||0)))seen.set(key,t);
+  }
+  return [...seen.values()];
+}
 function openTradesHtml(){
-  const trades=getTrades();
+  const trades=dedupeTrades(getTrades());
   const runningAll=trades.filter(t=>(t.status==="running"||t.status==="pending")&&MARKETS.some(m=>m.id===t.market));
   const running=runningAll.filter(t=>ACTIVE_STRATEGIES.includes(t.strategy||"trend"));
   const legacyOpen=runningAll.filter(t=>!ACTIVE_STRATEGIES.includes(t.strategy||"trend"));
