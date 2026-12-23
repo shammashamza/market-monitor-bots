@@ -891,6 +891,9 @@ function openTradesHtml(){
     const unit=isBos?" pips":" pts";
     const dist=v=>d?Math.abs(d.price-v)/(isBos?(BOS_FEEDS[t.market]?BOS_FEEDS[t.market].pip:0.10):1):0;
     const bePrice=t.entry+(t.dir==="LONG"?1:-1)*Math.abs(t.entry-t.sl)*(t.beR||1);
+    const partialR=t.partialR||(t.strategy==="smc"?1.5:null);
+    const partialPrice=partialR?t.entry+(t.dir==="LONG"?1:-1)*Math.abs(t.entry-t.sl)*partialR:null;
+    const partialRow=partialR?`<div class="kv" style="border:none;padding:2px 0"><span class="muted">💰 Partial close 50%</span><b style="color:var(--gold)">${t.partialTaken?"taken ✅ +"+partialR+"R locked":"at +"+partialR+"R ("+fmt(partialPrice,dec)+")"+(d?" · "+dist(partialPrice).toFixed(0)+unit+" away":"")}</b></div>`:"";
     return `<div style="border:1px solid var(--border,#333);border-radius:12px;padding:12px;margin:8px 0">
      <div class="kv" style="border:none;padding:0"><span><b>${t.market.toUpperCase()} ${t.dir}</b> · ${t.status==="running"?"▶️ Running":"⏳ Pending"}</span>
      <b style="color:${r>=0?"var(--green)":"var(--red)"}">${t.status==="running"?(r>=0?"+":"")+r.toFixed(2)+"R · $"+(r>=0?"+":"")+(r*(t.riskMult||1)).toFixed(2):""}</b></div>
@@ -900,7 +903,8 @@ function openTradesHtml(){
      <div class="kv" style="border:none;padding:2px 0"><span class="muted">📍 Now</span><b>${d?fmt(d.price,dec):"—"}</b></div>
      <div class="kv" style="border:none;padding:2px 0"><span class="muted">🛑 Stop-loss${t.be?" (at entry)":""}</span><b style="color:var(--red)">${fmt(t.be?t.entry:t.sl,dec)}${d?" · "+dist(t.be?t.entry:t.sl).toFixed(0)+unit+" away":""}</b></div>
      <div class="kv" style="border:none;padding:2px 0"><span class="muted">✅ Take-profit</span><b style="color:var(--green)">${fmt(t.tp,dec)}${d?" · "+dist(t.tp).toFixed(0)+unit+" away":""}</b></div>
-     <div class="kv" style="border:none;padding:2px 0"><span class="muted">🛡️ Breakeven</span><b>${t.be?"set ✅":(t.bePips?"at +"+t.bePips+" pips ("+fmt(bePrice,dec)+")":"at +1R ("+fmt(bePrice,dec)+")")}</b></div>
+     ${partialRow}
+     ${partialR?"":`<div class="kv" style="border:none;padding:2px 0"><span class="muted">🛡️ Breakeven</span><b>${t.be?"set ✅":(t.bePips?"at +"+t.bePips+" pips ("+fmt(bePrice,dec)+")":"at +1R ("+fmt(bePrice,dec)+")")}</b></div>`}
      </div>`}).join("")
     :'<p class="muted">No running or pending trades. A Grade A/A+ setup opens one automatically.</p>';
   if(legacyOpen.length)html+=legacyOpen.map(t=>{const d=DATA[t.market];
