@@ -209,7 +209,7 @@ const STRATEGIES={
    tfs:["5m","15m"],weights:{"5m":0.7,"15m":0.3},atrTf:"5m",zoneTf:"5m",slMult:1.5,tpMult:1.5,chartIv:"3",aScore:60,needAlign:2},
  smc:{name:"🧠 SMC Sweep + FVG 3R",desc:"Gold 1H · Nasdaq 15m · S&P 500 15m · liquidity sweep + BOS + Fair Value Gap · limit entry at FVG midpoint on retrace · SL beyond sweep · TP 3R · backtest 3y 1H: Gold +93R · Nasdaq +84R · S&P +142R · signal updates every 15 min",
    tfs:["15m"],weights:{"15m":1},atrTf:"15m",zoneTf:"15m",slMult:1,tpMult:3,chartIv:"15",aScore:60,needAlign:1},
- bos:{name:"⚡ SMSFX BOS 1m",desc:"Gold only · 1m BOS full-candle zone · price leaves zone, then limit entry on retrace to zone edge · SL 30 pips ($3.00), 40 pips if zone wider than 30 pips · TP 100 pips ($10.00) · breakeven at +55 pips · 1st zone tap Grade A+ · 2nd tap Grade A · after 2 taps zone ignored, no alert · no entries in consolidation · bias aligned · max 5 paper trades/day · live 1m feed in app",
+ bos:{name:"⚡ SMSFX BOS 1m",desc:"Gold, US100 & S&P 500 · 1m BOS full-candle zone · price leaves zone, then limit entry on retrace to zone edge · SL 30 pips ($3.00), 40 pips if zone wider than 30 pips · TP 100 pips ($10.00) · breakeven at +55 pips · 1st zone tap Grade A+ · 2nd tap Grade A · after 2 taps zone ignored, no alert · no entries in consolidation · bias aligned · max 5 paper trades/day · live 1m feed in app",
    tfs:["3m","5m","15m","1h","4h"],weights:{"3m":0.15,"5m":0.2,"15m":0.25,"1h":0.2,"4h":0.2},atrTf:"1m",zoneTf:"1m",slMult:30,tpMult:100,chartIv:"1",aScore:60,needAlign:3},
  magic:{name:"🪄 Magic Lines (Gold)",desc:"Gold only · 1h swing high/low lines · buy lower lines, sell upper lines · 15m signal candle entry · TP opposite lines · backtest 60d max2/day: 29.9% wins, +30.2R · signal updates every 15 min",
    tfs:["15m"],weights:{"15m":1},atrTf:"15m",zoneTf:"15m",slMult:1,tpMult:3,chartIv:"15",aScore:60,needAlign:1},
@@ -217,9 +217,9 @@ const STRATEGIES={
    tfs:["15m","1h","4h"],weights:{"15m":0.15,"1h":0.35,"4h":0.4},atrTf:"1h",zoneTf:"1h",slMult:1.5,tpMult:4.5,chartIv:"60",aScore:65,needAlign:3}};
 let SMC=null;let MAGIC=null;let STRUCT=null;
 const ACTIVE_STRATEGIES=["smc","trend","bos"];
-let strategy=localStorage.getItem("mmb-strategy-v2")||"smc";
+let strategy=localStorage.getItem("mmb-strategy-v3")||"smc"; // default strategy: SMC
 if(!ACTIVE_STRATEGIES.includes(strategy))strategy="smc";
-function setStrategy(id){strategy=id;localStorage.setItem("mmb-strategy-v2",id);refresh();}
+function setStrategy(id){strategy=id;localStorage.setItem("mmb-strategy-v3",id);refresh();}
 
 // ---- SMSFX BOS 1m engine: full-candle BOS zone, retrace limit entry ----
 // BOS-ENGINE-START (pure, node-testable)
@@ -242,8 +242,9 @@ function bosConsolidation(candles,i){
   const disp=atr?(candles[i].h-candles[i].l)/atr:0;
   return {cons:er<0.20&&rangeMult<8&&disp<3,er,rangeMult,disp};
 }
-function bosCompute(candles){
-  const P=5, SL=3.0, TP=10.0; // 30 / 100 pips, Gold pip = 0.10
+function bosCompute(candles,pip){
+  pip=pip||0.10;
+  const P=5, SL=30*pip, TP=100*pip; // 30 / 100 pips (Gold pip 0.10, US100 1.0, S&P 0.10)
   let trend=0,lastHigh=null,lastLow=null,activeTop=null,activeBtm=null;
   let topBroken=true,btmBroken=true,setup=null;
   const n=candles.length;
@@ -280,13 +281,13 @@ function bosCompute(candles){
   if(!setup)return null;
   const long=setup.dir==="LONG";
   // Wide zone (>30 pips tall) gets a 40-pip stop instead of 30.
-  setup.zonePips=(setup.zoneTop-setup.zoneBot)/0.10;
+  setup.zonePips=(setup.zoneTop-setup.zoneBot)/pip;
   // 41-60 pip zone: entry at zone edge, SL beyond far edge of box +20 pips
   // breathing space (SL distance = zone height + 20). <=40: SL 30/40 as before.
   setup.slPips=setup.zonePips>40?Math.round(setup.zonePips)+20:(setup.zonePips>30?40:30);
   setup.entryHalf=false;
   setup.tooWide=setup.zonePips>60; // zone over 60 pips: no trade
-  setup.sl=long?setup.entry-setup.slPips*0.10:setup.entry+setup.slPips*0.10;
+  setup.sl=long?setup.entry-setup.slPips*pip:setup.entry+setup.slPips*pip;
   setup.tp=long?setup.entry+TP:setup.entry-TP;
   // Tap counting: price must leave the zone (close beyond edge), then a
   // retrace to the entry edge = one tap. Max 2 taps per zone:
@@ -318,61 +319,71 @@ function bosCompute(candles){
   return setup;
 }
 // BOS-ENGINE-END
-let BOS_CANDLES=[],BOS_STATE=null,BOS_LAST_CLOSE=null,BOS_OFFSET=0,BOS_OFFSET_SET=false,BOS_FEED_AT=0,BOS_WS=null,BOS_EP=0,BOS_LIVE_T=0;
-// Entry/SL/TP freeze: the Deriv->app price offset is locked when a zone
-// is created and stays fixed while that zone is active, so the displayed
-// entry price never drifts. A new zone locks a fresh offset.
-let BOS_LOCK={zoneTime:null,off:0};
-function bosLockFor(state){
-  // If a pending/running trade already exists for this zone (e.g. after
-  // reload), lock to its entry so display always matches the trade.
+// BOS feeds per market: Deriv 1m candles, pip size per market.
+const BOS_FEEDS={
+  gold:{symbol:"frxXAUUSD",pip:0.10,clamp:5,candles:[],state:null,lastClose:null,offset:0,offsetSet:false,feedAt:0,lock:{zoneTime:null,off:0}},
+  us100:{symbol:"OTC_NDX",pip:1.0,clamp:60,candles:[],state:null,lastClose:null,offset:0,offsetSet:false,feedAt:0,lock:{zoneTime:null,off:0}},
+  spx:{symbol:"OTC_SPC",pip:0.10,clamp:20,candles:[],state:null,lastClose:null,offset:0,offsetSet:false,feedAt:0,lock:{zoneTime:null,off:0}},
+};
+const BOS_BY_SYMBOL={};for(const k in BOS_FEEDS)BOS_BY_SYMBOL[BOS_FEEDS[k].symbol]=k;
+let BOS_WS=null,BOS_EP=0,BOS_LIVE_T=0;
+// Entry/SL/TP freeze: Deriv->app offset locked at zone creation per market.
+function bosLockFor(marketId,state){
+  const f=BOS_FEEDS[marketId];
   try{
-    const t=(typeof trades!=="undefined"?trades:[]).find(x=>x.strategy==="bos"&&x.zoneTime===state.zoneTime&&(x.status==="pending"||x.status==="running"));
+    const t=(typeof trades!=="undefined"?trades:[]).find(x=>x.strategy==="bos"&&x.market===marketId&&x.zoneTime===state.zoneTime&&(x.status==="pending"||x.status==="running"));
     if(t)return {zoneTime:state.zoneTime,off:t.entry-state.entry};
   }catch(e){}
-  return {zoneTime:state.zoneTime,off:BOS_OFFSET||0};
+  return {zoneTime:state.zoneTime,off:f.offset||0};
 }
-function bosOff(){
-  if(BOS_STATE&&BOS_LOCK.zoneTime===BOS_STATE.zoneTime)return BOS_LOCK.off;
-  return BOS_OFFSET||0;
+function bosOff(marketId){
+  const f=BOS_FEEDS[marketId];if(!f)return 0;
+  if(f.state&&f.lock.zoneTime===f.state.zoneTime)return f.lock.off;
+  return f.offset||0;
 }
 const BOS_EPS=["wss://api.derivws.com/trading/v1/options/ws/public","wss://ws.derivws.com/websockets/v3?app_id=1089"];
-function bosRecompute(){
-  if(!BOS_CANDLES.length)return;
+function bosRecompute(marketId){
+  const f=BOS_FEEDS[marketId];
+  if(!f.candles.length)return;
   const nowSec=Date.now()/1000;
-  const closed=BOS_CANDLES.filter(c=>c.t+60<=nowSec);
-  BOS_STATE=bosCompute(closed.length?closed:BOS_CANDLES);
-  BOS_LAST_CLOSE=BOS_CANDLES[BOS_CANDLES.length-1].c;
-  if(BOS_STATE&&BOS_OFFSET_SET&&BOS_LOCK.zoneTime!==BOS_STATE.zoneTime){
-    BOS_LOCK=bosLockFor(BOS_STATE);
+  const closed=f.candles.filter(c=>c.t+60<=nowSec);
+  f.state=bosCompute(closed.length?closed:f.candles,f.pip);
+  f.lastClose=f.candles[f.candles.length-1].c;
+  if(f.state&&f.offsetSet&&f.lock.zoneTime!==f.state.zoneTime){
+    f.lock=bosLockFor(marketId,f.state);
   }
 }
 function startBosFeed(){
   if(BOS_WS&&(BOS_WS.readyState===0||BOS_WS.readyState===1))return;
   try{ BOS_WS=new WebSocket(BOS_EPS[BOS_EP%BOS_EPS.length]); }catch(e){ return; }
   BOS_WS.onopen=()=>{ try{
-    BOS_WS.send(JSON.stringify({ticks_history:"frxXAUUSD",adjust_start_time:1,count:500,end:"latest",start:1,style:"candles",granularity:60}));
-    BOS_WS.send(JSON.stringify({ticks_history:"frxXAUUSD",end:"latest",count:1,style:"candles",granularity:60,subscribe:1}));
+    for(const k in BOS_FEEDS){
+      const sym=BOS_FEEDS[k].symbol;
+      BOS_WS.send(JSON.stringify({ticks_history:sym,adjust_start_time:1,count:500,end:"latest",start:1,style:"candles",granularity:60}));
+      BOS_WS.send(JSON.stringify({ticks_history:sym,end:"latest",count:1,style:"candles",granularity:60,subscribe:1}));
+    }
   }catch(e){} };
   BOS_WS.onmessage=e=>{ let d; try{d=JSON.parse(e.data);}catch(err){return;}
+    const sym=(d.echo_req&&d.echo_req.ticks_history)||(d.ohlc&&d.ohlc.symbol);
+    const marketId=BOS_BY_SYMBOL[sym];if(!marketId)return;
+    const f=BOS_FEEDS[marketId];
     if(d.candles&&d.candles.length){
-      BOS_CANDLES=d.candles.map(x=>({t:+x.epoch,o:+x.open,h:+x.high,l:+x.low,c:+x.close}));
-      BOS_FEED_AT=Date.now(); bosRecompute();
+      f.candles=d.candles.map(x=>({t:+x.epoch,o:+x.open,h:+x.high,l:+x.low,c:+x.close}));
+      f.feedAt=Date.now(); bosRecompute(marketId);
     }
     if(d.msg_type==="ohlc"&&d.ohlc&&+d.ohlc.granularity===60){
       const o=d.ohlc,b={t:+o.open_time,o:+o.open,h:+o.high,l:+o.low,c:+o.close};
-      const last=BOS_CANDLES[BOS_CANDLES.length-1];
-      if(last&&last.t===b.t)Object.assign(last,b); else if(!last||b.t>last.t)BOS_CANDLES.push(b);
-      if(BOS_CANDLES.length>600)BOS_CANDLES=BOS_CANDLES.slice(-600);
-      BOS_FEED_AT=Date.now(); bosRecompute();
-      // Fast path (5s): live Gold price drives BOS entry/BE/TP/SL pop-ups
-      // instead of waiting for the 60s app refresh.
-      if(DATA.gold&&Date.now()-BOS_LIVE_T>5000&&isOpenAt(new Date())){
+      const last=f.candles[f.candles.length-1];
+      if(last&&last.t===b.t)Object.assign(last,b); else if(!last||b.t>last.t)f.candles.push(b);
+      if(f.candles.length>600)f.candles=f.candles.slice(-600);
+      f.feedAt=Date.now(); bosRecompute(marketId);
+      // Fast path (5s): live price drives BOS entry/BE/TP/SL pop-ups.
+      if(DATA[marketId]&&Date.now()-BOS_LIVE_T>5000&&isOpenAt(new Date())){
         BOS_LIVE_T=Date.now();
-        DATA.gold.price=b.c+bosOff();
+        DATA[marketId].price=b.c+bosOff(marketId);
         updateTrades(); checkAPlus();
         updateOpenTrades();
-        if(strategy==="bos"&&current==="gold")renderSignal(DATA.gold);
+        if(strategy==="bos"&&current===marketId)renderSignal(DATA[marketId]);
       }
     }
   };
@@ -434,15 +445,17 @@ function planInner(m,stratId){
   if(stratId==="bos"){
     const r1=m.reads.find(r=>r.label==="1m");
     const biasReads=m.reads.filter(r=>["3m","5m","15m","1h","4h"].includes(r.label));
-    const sig=(m.id==="gold")?BOS_STATE:null;
-    const feedAge=BOS_FEED_AT?Math.round((Date.now()-BOS_FEED_AT)/1000):null;
-    const stale=!BOS_FEED_AT||feedAge>180;
+    const bf=BOS_FEEDS[m.id];
+    const sig=bf?bf.state:null;
+    const feedAge=bf&&bf.feedAt?Math.round((Date.now()-bf.feedAt)/1000):null;
+    const stale=!bf||!bf.feedAt||feedAge>180;
     const dir=sig?sig.dir:"LONG";
     const aligned=biasReads.filter(r=>(r.score<0)===(dir==="SHORT")).length;
-    const off=bosOff();
+    const off=bosOff(m.id);
     let entry=sig?sig.entry+off:m.price;
-    let sl=sig?sig.sl+off:(dir==="SHORT"?m.price+3:m.price-3);
-    let tp=sig?sig.tp+off:(dir==="SHORT"?m.price-10:m.price+10);
+    const pip0=bf?bf.pip:0.10;
+    let sl=sig?sig.sl+off:(dir==="SHORT"?m.price+30*pip0:m.price-30*pip0);
+    let tp=sig?sig.tp+off:(dir==="SHORT"?m.price-100*pip0:m.price+100*pip0);
     let slPipsEff=sig?sig.slPips:30, entryHalf=false;
     // 41-60 pip zone: edge entry + SL beyond box +20 ONLY for A+
     // (1st tap + bias >=4/5). Grade A wide zone keeps half-zone entry, SL 40.
@@ -451,13 +464,13 @@ function planInner(m,stratId){
       entryHalf=true;
       entry=(sig.zoneTop+sig.zoneBot)/2+off;
       slPipsEff=40;
-      sl=dir==="SHORT"?entry+4:entry-4;
-      tp=dir==="SHORT"?entry-10:entry+10;
+      const pip=bf?bf.pip:0.10;
+      sl=dir==="SHORT"?entry+40*pip:entry-40*pip;
+      tp=dir==="SHORT"?entry-100*pip:entry+100*pip;
     }
     const riskDist=Math.abs(entry-sl);
     let grade="C",stateTxt="waiting for BOS zone";
-    if(m.id!=="gold")stateTxt="Gold only";
-    else if(stale)stateTxt="1m feed stale — no trade";
+    if(stale)stateTxt="1m feed stale — no trade";
     else if(sig&&sig.tooWide){
       grade="B";
       stateTxt=sig.kind+" zone "+Math.round(sig.zonePips)+" pips — over 60, no trade, no alert";
@@ -546,7 +559,7 @@ function renderSignal(m){
   const cls=pl.dir==="LONG"?"buy":"sell";
   document.getElementById("signal").innerHTML=`
    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${ACTIVE_STRATEGIES.map(id=>`<button onclick="setStrategy('${id}')" style="flex:1 1 30%;padding:8px 2px;font-size:13px;border-radius:8px;border:1px solid var(--border,#333);cursor:pointer;font-weight:${id===strategy?"800":"400"};background:${id===strategy?"var(--gold,#d4a017)":"transparent"};color:${id===strategy?"#111":"inherit"}">${STRATEGIES[id].name}</button>`).join("")}</div>
-   <div class="muted" style="margin-bottom:8px">${STRATEGIES[strategy].desc}${(strategy==="scalp1"||strategy==="scalp3")&&m.id!=="gold"?"<br>⚠️ Scalp strategies are gold-only — no paper trade or pop-up on "+m.name+".":strategy==="indexvwap"&&m.id==="gold"?"<br>⚠️ Index EMA+VWAP is S&P 500/Nasdaq only — no paper trade or pop-up on Gold.":strategy==="magic"&&m.id!=="gold"?"<br>⚠️ Magic Lines is Gold only — no paper trade or pop-up on "+m.name+".":strategy==="bos"&&m.id!=="gold"?"<br>⚠️ SMSFX BOS 1m is Gold only — no paper trade or pop-up on "+m.name+".":""}</div>
+   <div class="muted" style="margin-bottom:8px">${STRATEGIES[strategy].desc}${(strategy==="scalp1"||strategy==="scalp3")&&m.id!=="gold"?"<br>⚠️ Scalp strategies are gold-only — no paper trade or pop-up on "+m.name+".":strategy==="indexvwap"&&m.id==="gold"?"<br>⚠️ Index EMA+VWAP is S&P 500/Nasdaq only — no paper trade or pop-up on Gold.":strategy==="magic"&&m.id!=="gold"?"<br>⚠️ Magic Lines is Gold only — no paper trade or pop-up on "+m.name+".":""}</div>
    <div class="sig ${live?cls:"watch"}">${live?(pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT")+" · Grade "+pl.grade:"⚪ WAIT · Grade "+pl.grade+" — no trade (A/A+ only)"}</div>
    <div class="muted">Market bias: <b style="color:${pl.marketBias&&pl.marketBias.dir==="LONG"?"var(--green)":pl.marketBias&&pl.marketBias.dir==="SHORT"?"var(--red)":"var(--muted)"}">${pl.marketBias?pl.marketBias.dir+" ("+(pl.marketBias.score>0?"+":"")+pl.marketBias.score+")":"—"}</b>${pl.biasAgainst?" · ⚠️ <b style=\"color:var(--gold)\">against bias — reduce risk to half (0.5%)</b>":""}</div>
    <div class="muted">${m.name} · ${STRATEGIES[strategy].name} confidence ${pl.score>0?"+":""}${pl.score}/100 · ${pl.aligned}/${pl.totalTf} timeframes aligned</div>
@@ -698,7 +711,6 @@ function updateTrades(){
     if((stratId==="scalp1"||stratId==="scalp3")&&m.id!=="gold")continue;
     if(stratId==="indexvwap"&&m.id==="gold")continue;
     if(stratId==="magic"&&m.id!=="gold")continue;
-    if(stratId==="bos"&&m.id!=="gold")continue;
     let open=trades.find(t=>t.market===m.id&&(t.strategy||"trend")===stratId&&(t.status==="pending"||t.status==="running"));
     // Stale pending entries expire instead of blocking new setups or activating late at an old price:
     // SMC+FVG limit entries stay valid 6h for the FVG retrace; Trend pullback entries expire after 4h (same as the MT5 EA).
@@ -870,7 +882,7 @@ function openTradesHtml(){
     const dec=d?d.dec:2;
     const isBos=t.strategy==="bos";
     const unit=isBos?" pips":" pts";
-    const dist=v=>d?Math.abs(d.price-v)/(isBos?0.10:1):0;
+    const dist=v=>d?Math.abs(d.price-v)/(isBos?(BOS_FEEDS[t.market]?BOS_FEEDS[t.market].pip:0.10):1):0;
     const bePrice=t.entry+(t.dir==="LONG"?1:-1)*Math.abs(t.entry-t.sl)*(t.beR||1);
     return `<div style="border:1px solid var(--border,#333);border-radius:12px;padding:12px;margin:8px 0">
      <div class="kv" style="border:none;padding:0"><span><b>${t.market.toUpperCase()} ${t.dir}</b> · ${t.status==="running"?"▶️ Running":"⏳ Pending"}</span>
@@ -977,7 +989,6 @@ function checkAPlus(){
   // not only the selected one. In-app pop-up stays for selected strategy.
   for(const stratId of ACTIVE_STRATEGIES){
    for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;
-    if(stratId==="bos"&&m.id!=="gold")continue;
     const pl=plan(d,stratId);
     if(pl.grade!=="A+"&&pl.grade!=="A")continue;
     const sig=pl.grade+pl.dir+Math.round(pl.entry);
@@ -1146,8 +1157,9 @@ function manualRefresh(){
 }
 async function refresh(){
   for(const m of MARKETS){try{DATA[m.id]=await fetchMarket(m);}catch(e){console.warn(m.id,e);}}
-  if(BOS_LAST_CLOSE&&DATA.gold){BOS_OFFSET=clamp(DATA.gold.price-BOS_LAST_CLOSE,-5,5);BOS_OFFSET_SET=true;
-    if(BOS_STATE&&BOS_LOCK.zoneTime!==BOS_STATE.zoneTime)BOS_LOCK=bosLockFor(BOS_STATE);}
+  for(const k in BOS_FEEDS){const f=BOS_FEEDS[k];
+    if(f.lastClose&&DATA[k]){f.offset=clamp(DATA[k].price-f.lastClose,-f.clamp,f.clamp);f.offsetSet=true;
+      if(f.state&&f.lock.zoneTime!==f.state.zoneTime)f.lock=bosLockFor(k,f.state);}}
   try{SMC=await (await fetch("smc.json?t="+Date.now())).json();}catch(e){}
   try{MAGIC=await (await fetch("magic.json?t="+Date.now())).json();}catch(e){}
   try{STRUCT=await (await fetch("structure.json?t="+Date.now())).json();}catch(e){}
