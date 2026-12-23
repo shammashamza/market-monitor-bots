@@ -225,6 +225,8 @@ function setStrategy(id){strategy=id;localStorage.setItem("mmb-strategy-v2",id);
 // BOS-ENGINE-START (pure, node-testable)
 // Consolidation = last 30 closed 1m candles are choppy and range-bound:
 // efficiency ratio |net move|/path < 0.20 AND 30-bar range < 8x ATR(14).
+// Big-breakout override: a BOS candle with range >= 3x ATR(14) is
+// displacement out of the range, never consolidation.
 function bosConsolidation(candles,i){
   if(i<31)return {cons:false,er:null,rangeMult:null};
   const w=candles.slice(i-29,i+1);
@@ -237,7 +239,8 @@ function bosConsolidation(candles,i){
       Math.abs(candles[j].h-candles[j-1].c),Math.abs(candles[j].l-candles[j-1].c));
   }
   const atr=trSum/14, rangeMult=atr?rng/atr:99;
-  return {cons:er<0.20&&rangeMult<8,er,rangeMult};
+  const disp=atr?(candles[i].h-candles[i].l)/atr:0;
+  return {cons:er<0.20&&rangeMult<8&&disp<3,er,rangeMult,disp};
 }
 function bosCompute(candles){
   const P=5, SL=3.0, TP=10.0; // 30 / 100 pips, Gold pip = 0.10
@@ -263,14 +266,14 @@ function bosCompute(candles){
       const cm=bosConsolidation(candles,i);
       setup={dir:"LONG",kind:trend===1?"BOS":"CHoCH",zoneTop:c.h,zoneBot:c.l,
         entry:c.h,zoneTime:c.t,bosIndex:i,status:"waiting",
-        cons:cm.cons,er:cm.er,rangeMult:cm.rangeMult};
+        cons:cm.cons,er:cm.er,rangeMult:cm.rangeMult,disp:cm.disp};
       trend=1; topBroken=true;
     }
     if(activeBtm!=null&&c.c<activeBtm&&!btmBroken){
       const cm=bosConsolidation(candles,i);
       setup={dir:"SHORT",kind:trend===-1?"BOS":"CHoCH",zoneTop:c.h,zoneBot:c.l,
         entry:c.l,zoneTime:c.t,bosIndex:i,status:"waiting",
-        cons:cm.cons,er:cm.er,rangeMult:cm.rangeMult};
+        cons:cm.cons,er:cm.er,rangeMult:cm.rangeMult,disp:cm.disp};
       trend=-1; btmBroken=true;
     }
   }
