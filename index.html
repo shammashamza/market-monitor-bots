@@ -281,11 +281,11 @@ function bosCompute(candles){
   const long=setup.dir==="LONG";
   // Wide zone (>30 pips tall) gets a 40-pip stop instead of 30.
   setup.zonePips=(setup.zoneTop-setup.zoneBot)/0.10;
-  setup.slPips=setup.zonePips>30?40:30;
-  // Zone taller than 40 pips: entry from half of the zone (midline).
-  setup.entryHalf=setup.zonePips>40;
+  // 41-60 pip zone: entry at zone edge, SL beyond far edge of box +20 pips
+  // breathing space (SL distance = zone height + 20). <=40: SL 30/40 as before.
+  setup.slPips=setup.zonePips>40?Math.round(setup.zonePips)+20:(setup.zonePips>30?40:30);
+  setup.entryHalf=false;
   setup.tooWide=setup.zonePips>60; // zone over 60 pips: no trade
-  if(setup.entryHalf)setup.entry=(setup.zoneTop+setup.zoneBot)/2;
   setup.sl=long?setup.entry-setup.slPips*0.10:setup.entry+setup.slPips*0.10;
   setup.tp=long?setup.entry+TP:setup.entry-TP;
   // Tap counting: price must leave the zone (close beyond edge), then a
@@ -440,9 +440,20 @@ function planInner(m,stratId){
     const dir=sig?sig.dir:"LONG";
     const aligned=biasReads.filter(r=>(r.score<0)===(dir==="SHORT")).length;
     const off=bosOff();
-    const entry=sig?sig.entry+off:m.price;
-    const sl=sig?sig.sl+off:(dir==="SHORT"?m.price+3:m.price-3);
-    const tp=sig?sig.tp+off:(dir==="SHORT"?m.price-10:m.price+10);
+    let entry=sig?sig.entry+off:m.price;
+    let sl=sig?sig.sl+off:(dir==="SHORT"?m.price+3:m.price-3);
+    let tp=sig?sig.tp+off:(dir==="SHORT"?m.price-10:m.price+10);
+    let slPipsEff=sig?sig.slPips:30, entryHalf=false;
+    // 41-60 pip zone: edge entry + SL beyond box +20 ONLY for A+
+    // (1st tap + bias >=4/5). Grade A wide zone keeps half-zone entry, SL 40.
+    const wideAplus=!!(sig&&sig.zonePips>40&&sig.zonePips<=60&&sig.tap===1&&aligned>=4);
+    if(sig&&sig.zonePips>40&&sig.zonePips<=60&&!wideAplus){
+      entryHalf=true;
+      entry=(sig.zoneTop+sig.zoneBot)/2+off;
+      slPipsEff=40;
+      sl=dir==="SHORT"?entry+4:entry-4;
+      tp=dir==="SHORT"?entry-10:entry+10;
+    }
     const riskDist=Math.abs(entry-sl);
     let grade="C",stateTxt="waiting for BOS zone";
     if(m.id!=="gold")stateTxt="Gold only";
@@ -460,9 +471,10 @@ function planInner(m,stratId){
       stateTxt="zone tapped 2 times — ignored, no alert";
     }
     else if(sig&&sig.status==="armed"){
-      // A+ = 1st tap AND zone under 40 pips; 40-60 pip half-zone or 2nd tap = A.
-      grade=aligned>=3?((sig.tap===1&&sig.zonePips<40)?"A+":"A"):"B";
-      stateTxt=sig.kind+" zone "+fmt(sig.zoneBot+off,m.dec)+"–"+fmt(sig.zoneTop+off,m.dec)+" · tap "+sig.tap+" limit set"+(sig.entryHalf?" · entry half zone ("+Math.round(sig.zonePips)+" pips)":"")+", waiting retrace";
+      // A+ = 1st tap + zone <40 (bias >=3), or 41-60 zone 1st tap + bias >=4
+      // (edge entry, SL beyond box +20). Other 41-60 / 2nd tap = A, half-zone.
+      grade=aligned>=3?(((sig.tap===1&&sig.zonePips<40)||wideAplus)?"A+":"A"):"B";
+      stateTxt=sig.kind+" zone "+fmt(sig.zoneBot+off,m.dec)+"–"+fmt(sig.zoneTop+off,m.dec)+" · tap "+sig.tap+" limit set"+(sig.zonePips>40?(wideAplus?" · "+Math.round(sig.zonePips)+" pip zone A+, edge entry, SL beyond box +20":" · "+Math.round(sig.zonePips)+" pip zone, entry half zone"):"")+", waiting retrace";
     }
     else if(sig&&sig.status==="tapped"){grade="B";stateTxt=sig.kind+" zone tap "+sig.taps+" done · waiting price to leave zone for tap "+sig.tap;}
     else if(sig&&sig.status==="waiting"){grade="B";stateTxt=sig.kind+" zone "+fmt(sig.zoneBot+off,m.dec)+"–"+fmt(sig.zoneTop+off,m.dec)+" · waiting price to leave zone";}
@@ -470,9 +482,9 @@ function planInner(m,stratId){
     const score=(dir==="SHORT"?-1:1)*(grade==="C"?0:aligned*15+(sig&&sig.status==="armed"?10:0));
     return {dir,aligned,grade,entry,sl,tp,size:riskDist?1/riskDist:0,riskDist,tpDist:Math.abs(tp-entry),
       tf:{iv:"1",label:st.name+" · "+stateTxt+" · bias "+aligned+"/5 · feed "+(feedAge==null?"—":feedAge+"s ago")+" · chart 1m"},
-      atr:r1?r1.atr:0,score,reads:biasReads,strategy:stratId,rr:100/(sig?sig.slPips:30),slMult:sig?sig.slPips:30,tpMult:100,atrTf:"1m",totalTf:5,
-      beR:55/(sig?sig.slPips:30),bePips:55,maxDay:5,zoneTime:sig?sig.zoneTime:null,tap:sig?sig.tap:1,taps:sig?sig.taps:0,
-      slLabel:(sig?sig.slPips:30)+" pips",tpLabel:"100 pips"};
+      atr:r1?r1.atr:0,score,reads:biasReads,strategy:stratId,rr:100/slPipsEff,slMult:slPipsEff,tpMult:100,atrTf:"1m",totalTf:5,
+      beR:55/slPipsEff,bePips:55,maxDay:5,zoneTime:sig?sig.zoneTime:null,tap:sig?sig.tap:1,taps:sig?sig.taps:0,entryHalf,
+      slLabel:slPipsEff+" pips",tpLabel:"100 pips"};
   }
   if(stratId==="magic"){
     const sig=(typeof MAGIC!=="undefined"&&MAGIC)?MAGIC.signal:null;
@@ -699,7 +711,7 @@ function updateTrades(){
     const todayCount=trades.filter(t=>t.strategy===stratId&&(t.openedAt||0)>=dayStart.getTime()).length;
     if((pl.grade==="A"||pl.grade==="A+")&&(!pl.maxDay||todayCount<pl.maxDay)&&!newsBlock()){
       trades.push({id:m.id+"-"+stratId+"-"+pl.dir+"-"+(pl.zoneTime||Math.round(pl.entry*100))+(stratId==="bos"?"-tap"+(pl.tap||1):""),market:m.id,strategy:stratId,rr:pl.rr,dir:pl.dir,grade:pl.grade,entry:pl.entry,
-        sl:pl.sl,tp:pl.tp,size:pl.size,openedAt:Date.now(),status:"pending",be:false,beR:pl.beR||1,bePips:pl.bePips||null,zoneTime:pl.zoneTime||null,tap:pl.tap||null,riskMult:pl.riskMult||1,biasAgainst:!!pl.biasAgainst});
+        sl:pl.sl,tp:pl.tp,size:pl.size,openedAt:Date.now(),status:"pending",be:false,beR:pl.beR||1,bePips:pl.bePips||null,zoneTime:pl.zoneTime||null,tap:pl.tap||null,entryHalf:!!pl.entryHalf,riskMult:pl.riskMult||1,biasAgainst:!!pl.biasAgainst});
       changed=true;open=trades[trades.length-1];}}
     if(!open)continue;
     const price=d.price;
@@ -711,7 +723,7 @@ function updateTrades(){
         open.status="expired";open.expiredAt=Date.now();changed=true;continue;}
       let hit=open.dir==="LONG"?price<=open.entry:price>=open.entry;
       // BOS tap already happened (app opened after touch): fill at entry.
-      if(stratId==="bos"&&plNow&&plNow.zoneTime===open.zoneTime&&(plNow.taps||0)>=(open.tap||1))hit=true;
+      if(stratId==="bos"&&!open.entryHalf&&plNow&&plNow.zoneTime===open.zoneTime&&(plNow.taps||0)>=(open.tap||1))hit=true;
       if(hit&&newsBlock()){open.status="expired";open.expiredAt=Date.now();changed=true;continue;}
       if(hit){open.status="running";open.activatedAt=Date.now();changed=true;
         showPopup("▶️ TRADE RUNNING",d,open,"Entry reached — trade is live.");}}
