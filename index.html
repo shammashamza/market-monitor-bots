@@ -382,7 +382,27 @@ setInterval(()=>{tickCounter();tickSessions();},1000);
 // ---- Paper trade lifecycle: pending -> running -> 1:1 breakeven -> TP/SL result ----
 let period="day";
 function loadTrades(){try{return JSON.parse(localStorage.getItem("mmb-trades")||"null")}catch(e){return null}}
-function saveTrades(t){localStorage.setItem("mmb-trades",JSON.stringify(t));}
+function saveTrades(t){localStorage.setItem("mmb-trades",JSON.stringify(t));pushServerTrades(t);}
+let __pushT=0;async function pushServerTrades(t){if(typeof TOKEN==="undefined"||!TOKEN||Date.now()-__pushT<5000)return;__pushT=Date.now();
+ try{const rows=t.filter(x=>x.id!=="seed1").map(x=>({id:x.id,data:x,updated_at:new Date().toISOString()}));
+ if(rows.length)await sbFetch("/rest/v1/server_trades",{method:"POST",headers:{"Prefer":"resolution=merge-duplicates"},body:JSON.stringify(rows)});}catch(e){}}
+const RANK={pending:1,running:2,expired:3,win:4,loss:4,be:4};
+async function syncServerTrades(){if(typeof TOKEN==="undefined"||!TOKEN)return;
+ try{const rows=await sbFetch("/rest/v1/server_trades?select=data&order=updated_at.desc&limit=100");
+  let trades=getTrades();let changed=false;const seen=JSON.parse(localStorage.getItem("mmb-seen-events")||"[]");
+  for(const r of rows){const st=r.data;if(!st||!st.id)continue;const i=trades.findIndex(x=>x.id===st.id);
+   if(i<0){trades.push(st);changed=true;}
+   else if((RANK[st.status]||0)>(RANK[trades[i].status]||0)||(st.be&&!trades[i].be)){trades[i]=st;changed=true;}
+   const ev=st.status==="running"?(st.be?"be":"running"):["win","loss","be"].includes(st.status)?st.status:null;
+   const key=st.id+":"+(ev||"");
+   if(ev&&!seen.includes(key)&&(Date.now()-(st.activatedAt||st.closedAt||st.openedAt||0)<864e5)){
+     const m=MARKETS.find(x=>x.id===st.market);const d=DATA[st.market];
+     if(m&&d){showPopup(ev==="running"?"▶️ TRADE RUNNING":ev==="be"&&st.status==="running"?"🛡️ 1:1 REACHED — MOVE TO BREAKEVEN":ev==="win"?"✅ TRADE WIN":ev==="loss"?"❌ TRADE LOSS -1R":"🟡 BREAKEVEN 0R",d,st,"Server trade — same for all subscribers.");}
+     seen.push(key);}}
+  localStorage.setItem("mmb-seen-events",JSON.stringify(seen.slice(-200)));
+  if(changed)localStorage.setItem("mmb-trades",JSON.stringify(trades));
+ }catch(e){}}
+setInterval(syncServerTrades,60000);setTimeout(syncServerTrades,4000);
 function getTrades(){let t=loadTrades();
   if(!t){t=[{id:"seed1",market:"gold",strategy:"trend",rr:1.67,dir:"SHORT",grade:"A",entry:3667.04,sl:3691.94,tp:3625.53,size:0.040,
     openedAt:Date.now()-864e5,activatedAt:Date.now()-864e5,status:"running",be:false}];saveTrades(t);}
@@ -408,7 +428,7 @@ function updateTrades(){
     // legacy strategies never open new trades, they only finish.
     if(!open&&ACTIVE_STRATEGIES.includes(stratId)){const pl=plan(d,stratId);
     if(pl.grade==="A"||pl.grade==="A+"){
-      trades.push({id:"t"+Date.now()+m.id+stratId,market:m.id,strategy:stratId,rr:pl.rr,dir:pl.dir,grade:pl.grade,entry:pl.entry,
+      trades.push({id:m.id+"-"+stratId+"-"+pl.dir+"-"+Math.round(pl.entry*100),market:m.id,strategy:stratId,rr:pl.rr,dir:pl.dir,grade:pl.grade,entry:pl.entry,
         sl:pl.sl,tp:pl.tp,size:pl.size,openedAt:Date.now(),status:"pending",be:false});
       changed=true;open=trades[trades.length-1];}}
     if(!open)continue;
