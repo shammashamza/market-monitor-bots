@@ -154,9 +154,11 @@ Deno.serve(async (req) => {
   // Setup alert from a signed-in user's app (deduped globally by key)
   if (payload.type === "setup" && payload.key && payload.title) {
     const auth = req.headers.get("authorization") || "";
-    const userDb = createClient(SB_URL, ANON, { global: { headers: { Authorization: auth } } });
-    const { data: { user } } = await userDb.auth.getUser();
-    if (!user) return json({ error: "unauthorized" }, 401);
+    if (auth !== `Bearer ${SERVICE}`) {
+      const userDb = createClient(SB_URL, ANON, { global: { headers: { Authorization: auth } } });
+      const { data: { user } } = await userDb.auth.getUser();
+      if (!user) return json({ error: "unauthorized" }, 401);
+    }
     if (await inNewsWindow()) return json({ skipped: "news window" });
     if (!await claimEvent("setup:" + payload.key)) return json({ skipped: "duplicate" });
     return json(await broadcast(String(payload.title).slice(0, 120), String(payload.body || "").slice(0, 1000), "setup:" + payload.key));

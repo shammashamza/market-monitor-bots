@@ -7,22 +7,36 @@ const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const db = createClient(SB_URL, SERVICE);
 
-const SYMBOLS: Record<string, string> = {
-  gold: "OANDA:XAUUSD",
-  us100: "FOREXCOM:NAS100",
-  spx: "SP:SPX",
-};
 
+const DERIV: Record<string, string> = { gold: "frxXAUUSD", us100: "OTC_NDX", spx: "OTC_SPC" };
+function derivPrice(symbol: string): Promise<number> {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v: number) => { if (!done) { done = true; resolve(v); } };
+    try {
+      const ws = new WebSocket("wss://ws.derivws.com/websockets/v3?app_id=1089");
+      const to = setTimeout(() => { try { ws.close(); } catch { /* */ } finish(0); }, 10000);
+      ws.onopen = () => ws.send(JSON.stringify({
+        ticks_history: symbol, adjust_start_time: 1, count: 2, end: "latest",
+        start: 1, style: "candles", granularity: 60,
+      }));
+      ws.onmessage = (ev) => {
+        let v = 0;
+        try {
+          const d = JSON.parse(String(ev.data));
+          if (d.candles?.length) v = +d.candles[d.candles.length - 1].close;
+        } catch { /* */ }
+        clearTimeout(to); try { ws.close(); } catch { /* */ } finish(v);
+      };
+      ws.onerror = () => { clearTimeout(to); finish(0); };
+    } catch { finish(0); }
+  });
+}
 async function prices(): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
-  for (const [market, symbol] of Object.entries(SYMBOLS)) {
-    try {
-      const url = "https://scanner.tradingview.com/symbol?symbol=" +
-        encodeURIComponent(symbol) + "&fields=close";
-      const r = await fetch(url);
-      const d = await r.json();
-      if (d && +d.close > 0) out[market] = +d.close;
-    } catch { /* skip market this minute */ }
+  for (const [market, symbol] of Object.entries(DERIV)) {
+    const v = await derivPrice(symbol);
+    if (v > 0) out[market] = v;
   }
   return out;
 }
