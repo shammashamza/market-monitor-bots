@@ -971,19 +971,30 @@ function renderResults(){
   el.innerHTML=html+statsHtml+closedHtml;
 }
 function checkAPlus(){
-  if(newsBlock())return;
-  for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;
-    if((strategy==="scalp1"||strategy==="scalp3")&&m.id!=="gold")continue;
-    if(strategy==="indexvwap"&&m.id==="gold")continue;
-    if(strategy==="magic"&&m.id!=="gold")continue;
-    if(strategy==="bos"&&m.id!=="gold")continue;
-    const pl=plan(d);
-    if((pl.grade!=="A+"&&pl.grade!=="A")||!isOpenAt(new Date()))continue;
+  if(newsBlock()||!isOpenAt(new Date()))return;
+  let popupShown=false;
+  // Telegram/push setup alerts for ALL active strategies (SMC, Trend, BOS),
+  // not only the selected one. In-app pop-up stays for selected strategy.
+  for(const stratId of ACTIVE_STRATEGIES){
+   for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;
+    if(stratId==="bos"&&m.id!=="gold")continue;
+    const pl=plan(d,stratId);
+    if(pl.grade!=="A+"&&pl.grade!=="A")continue;
     const sig=pl.grade+pl.dir+Math.round(pl.entry);
-    const key="mmb-aplus-shown-"+strategy+"-"+m.id;
-    if(localStorage.getItem(key)===sig)continue;
-    localStorage.setItem(key,sig);
-    showAPlus(d,pl);sendSetupPush(d,pl);return;}
+    const pushKey="mmb-setup-push-"+stratId+"-"+m.id;
+    if(localStorage.getItem(pushKey)!==sig){
+      localStorage.setItem(pushKey,sig);
+      sendSetupPush(d,pl);
+    }
+    if(stratId===strategy&&!popupShown){
+      const key="mmb-aplus-shown-"+strategy+"-"+m.id;
+      if(localStorage.getItem(key)!==sig){
+        localStorage.setItem(key,sig);
+        showAPlus(d,pl);popupShown=true;
+      }
+    }
+   }
+  }
 }
 function showAPlus(m,pl){
   const cls=pl.dir==="LONG"?"buy":"sell";
