@@ -288,7 +288,7 @@ function bosCompute(candles){
   // retrace to the entry edge = one tap. Max 2 taps per zone:
   // tap 1 = Grade A+, tap 2 = Grade A, after 2 taps zone is exhausted
   // (ignored, no alert). Zone lifetime 150 bars.
-  let armed=false,taps=0;
+  let armed=true,taps=0; // BOS body close = outside structure, armed at once
   for(let j=setup.bosIndex+1;j<n;j++){
     const c=candles[j];
     if(j-setup.bosIndex>150){setup.status="expired";setup.taps=taps;setup.tap=taps+1;return setup;}
@@ -297,18 +297,20 @@ function bosCompute(candles){
       if(long?c.c>setup.zoneTop:c.c<setup.zoneBot){armed=true;setup.armedTime=c.t;}
       continue;
     }
+    // Candle body closes outside the zone in BOS direction: stays armed;
+    // a touch of the zone edge (this or next candle) is the entry tap.
     if(long?c.l<=setup.entry:c.h>=setup.entry){
       taps++;armed=false;setup.lastTapTime=c.t;continue;
     }
     if(long?c.c<setup.zoneBot:c.c>setup.zoneTop){setup.status="invalidated";setup.taps=taps;setup.tap=taps+1;return setup;}
     if(taps===0&&(long?c.h>=setup.tp:c.l<=setup.tp)){setup.status="missed";setup.taps=taps;setup.tap=taps+1;return setup;}
   }
-  setup.taps=taps; setup.tap=taps+1;
-  if(n-1-setup.bosIndex>150)setup.status="expired";
-  else if(taps>=2)setup.status="exhausted";
-  else if(armed)setup.status="armed";
-  else if(taps>=1)setup.status="tapped";
-  else setup.status="waiting";
+  setup.taps=taps;
+  if(n-1-setup.bosIndex>150){setup.status="expired";setup.tap=taps+1;}
+  else if(armed){setup.status="armed";setup.tap=taps+1;}
+  else if(taps>=1&&taps<=2){setup.status="armed";setup.tap=taps;} // tap in progress = entry now
+  else if(taps>2){setup.status="exhausted";setup.tap=taps;}
+  else {setup.status="waiting";setup.tap=1;}
   return setup;
 }
 // BOS-ENGINE-END
@@ -460,7 +462,7 @@ function planInner(m,stratId){
     return {dir,aligned,grade,entry,sl,tp,size:riskDist?1/riskDist:0,riskDist,tpDist:Math.abs(tp-entry),
       tf:{iv:"1",label:st.name+" · "+stateTxt+" · bias "+aligned+"/5 · feed "+(feedAge==null?"—":feedAge+"s ago")+" · chart 1m"},
       atr:r1?r1.atr:0,score,reads:biasReads,strategy:stratId,rr:100/(sig?sig.slPips:30),slMult:sig?sig.slPips:30,tpMult:100,atrTf:"1m",totalTf:5,
-      beR:55/(sig?sig.slPips:30),bePips:55,maxDay:5,zoneTime:sig?sig.zoneTime:null,tap:sig?sig.tap:1,
+      beR:55/(sig?sig.slPips:30),bePips:55,maxDay:5,zoneTime:sig?sig.zoneTime:null,tap:sig?sig.tap:1,taps:sig?sig.taps:0,
       slLabel:(sig?sig.slPips:30)+" pips",tpLabel:"100 pips"};
   }
   if(stratId==="magic"){
@@ -698,7 +700,9 @@ function updateTrades(){
       const ranAway=open.dir==="LONG"?price>=open.tp:price<=open.tp;
       if(ranAway||(plNow&&(plNow.dir!==open.dir||(stratId==="bos"?(plNow.zoneTime!==open.zoneTime||plNow.tap!==open.tap):plNow.grade==="C")))){
         open.status="expired";open.expiredAt=Date.now();changed=true;continue;}
-      const hit=open.dir==="LONG"?price<=open.entry:price>=open.entry;
+      let hit=open.dir==="LONG"?price<=open.entry:price>=open.entry;
+      // BOS tap already happened (app opened after touch): fill at entry.
+      if(stratId==="bos"&&plNow&&plNow.zoneTime===open.zoneTime&&(plNow.taps||0)>=(open.tap||1))hit=true;
       if(hit&&newsBlock()){open.status="expired";open.expiredAt=Date.now();changed=true;continue;}
       if(hit){open.status="running";open.activatedAt=Date.now();changed=true;
         showPopup("▶️ TRADE RUNNING",d,open,"Entry reached — trade is live.");}}
