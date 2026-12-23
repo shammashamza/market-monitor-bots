@@ -359,6 +359,7 @@ function startBosFeed(){
         BOS_LIVE_T=Date.now();
         DATA.gold.price=b.c+bosOff();
         updateTrades(); checkAPlus();
+        const ot=document.getElementById("openTrades"); if(ot)ot.innerHTML=openTradesHtml();
         if(strategy==="bos"&&current==="gold")renderSignal(DATA.gold);
       }
     }
@@ -709,6 +710,42 @@ function periodStart(p){const d=new Date();d.setHours(0,0,0,0);
   if(p==="week"){const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);}
   if(p==="month")d.setDate(1);
   return d.getTime();}
+function openTradesHtml(){
+  const trades=getTrades();
+  const runningAll=trades.filter(t=>(t.status==="running"||t.status==="pending")&&MARKETS.some(m=>m.id===t.market));
+  const running=runningAll.filter(t=>ACTIVE_STRATEGIES.includes(t.strategy||"trend"));
+  const legacyOpen=runningAll.filter(t=>!ACTIVE_STRATEGIES.includes(t.strategy||"trend"));
+  const dayStart=new Date();dayStart.setHours(0,0,0,0);
+  const today=trades.filter(t=>t.closedAt&&t.closedAt>=dayStart.getTime());
+  const tw=today.filter(t=>t.status==="win").length,tl=today.filter(t=>t.status==="loss").length,tb=today.filter(t=>t.status==="be").length;
+  const tNet=today.reduce((a,t)=>a+(t.resultR||0),0);
+  let html='<div style="margin:16px 0 4px;font-weight:700">Open trades'+(running.length?" ("+running.length+")":"")+'</div>';
+  html+='<div class="muted" style="margin:0 0 8px">Today: <b style="color:var(--green)">'+tw+'W</b> · <b style="color:var(--red)">'+tl+'L</b> · <b style="color:var(--gold)">'+tb+'BE</b> · Net '+(tNet>=0?"+":"")+tNet.toFixed(2)+'R</div>';
+  html+=running.length?running.map(t=>{const d=DATA[t.market];
+    const r=d&&t.status==="running"?tradeR(t,d.price):0;
+    const pctBar=Math.max(0,Math.min(100,(r+1)/((t.rr||1.67)+1)*100));
+    const dec=d?d.dec:2;
+    const isBos=t.strategy==="bos";
+    const unit=isBos?" pips":" pts";
+    const dist=v=>d?Math.abs(d.price-v)/(isBos?0.10:1):0;
+    const bePrice=t.entry+(t.dir==="LONG"?1:-1)*Math.abs(t.entry-t.sl)*(t.beR||1);
+    return `<div style="border:1px solid var(--border,#333);border-radius:12px;padding:12px;margin:8px 0">
+     <div class="kv" style="border:none;padding:0"><span><b>${t.market.toUpperCase()} ${t.dir}</b> · ${t.status==="running"?"▶️ Running":"⏳ Pending"}</span>
+     <b style="color:${r>=0?"var(--green)":"var(--red)"}">${t.status==="running"?(r>=0?"+":"")+r.toFixed(2)+"R · $"+(r>=0?"+":"")+r.toFixed(2):""}</b></div>
+     <div class="muted" style="margin:2px 0 8px">${STRATEGIES[t.strategy||"trend"].name} · Grade ${t.grade}${isBos&&t.tap?" · tap "+t.tap:""}${t.be?" · 🛡️ breakeven set":""}</div>
+     <div class="pbar"><i style="width:${pctBar}%;background:${r>=0?"var(--green)":"var(--red)"}"></i></div>
+     <div class="kv" style="border:none;padding:6px 0 0"><span class="muted">🎯 Entry</span><b>${fmt(t.entry,dec)}</b></div>
+     <div class="kv" style="border:none;padding:2px 0"><span class="muted">📍 Now</span><b>${d?fmt(d.price,dec):"—"}</b></div>
+     <div class="kv" style="border:none;padding:2px 0"><span class="muted">🛑 Stop-loss${t.be?" (at entry)":""}</span><b style="color:var(--red)">${fmt(t.be?t.entry:t.sl,dec)}${d?" · "+dist(t.be?t.entry:t.sl).toFixed(0)+unit+" away":""}</b></div>
+     <div class="kv" style="border:none;padding:2px 0"><span class="muted">✅ Take-profit</span><b style="color:var(--green)">${fmt(t.tp,dec)}${d?" · "+dist(t.tp).toFixed(0)+unit+" away":""}</b></div>
+     <div class="kv" style="border:none;padding:2px 0"><span class="muted">🛡️ Breakeven</span><b>${t.be?"set ✅":(t.bePips?"at +"+t.bePips+" pips ("+fmt(bePrice,dec)+")":"at +1R ("+fmt(bePrice,dec)+")")}</b></div>
+     </div>`}).join("")
+    :'<p class="muted">No running or pending trades. A Grade A/A+ setup opens one automatically.</p>';
+  if(legacyOpen.length)html+=legacyOpen.map(t=>{const d=DATA[t.market];
+    const r=d&&t.status==="running"?tradeR(t,d.price):0;
+    return `<p class="muted" style="margin:6px 0">Legacy · ${t.market.toUpperCase()} ${t.dir} · ${STRATEGIES[t.strategy||"trend"].name} · ${t.status==="running"?"Running "+(r>=0?"+":"")+r.toFixed(2)+"R":"Pending"} — removed strategy, closes at TP/SL, no new trades.</p>`}).join("");
+  return html;
+}
 function renderResults(){
   const el=document.getElementById("results");if(!el)return;
   document.getElementById("periodTabs").innerHTML=
@@ -750,24 +787,7 @@ function renderResults(){
   if(legacyClosed.length){const w=legacyClosed.filter(t=>t.status==="win").length,l=legacyClosed.filter(t=>t.status==="loss").length,b=legacyClosed.filter(t=>t.status==="be").length;
     const nr=legacyClosed.reduce((a,t)=>a+(t.resultR||0),0);
     statsHtml+=`<div class="kv"><span class="muted">Legacy (removed strategies) · overall</span><b>${w}W · ${l}L · ${b}BE &nbsp; <span style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</span></b></div>`;}
-  let html='<div style="margin:16px 0 4px;font-weight:700">Open trades</div>';
-  html+=running.length?running.map(t=>{const d=DATA[t.market];
-    const r=d&&t.status==="running"?tradeR(t,d.price):0;
-    const pctBar=Math.max(0,Math.min(100,(r+1)/((t.rr||1.67)+1)*100));
-    const dec=d?d.dec:2;
-    return `<div style="border:1px solid var(--border,#333);border-radius:12px;padding:12px;margin:8px 0">
-     <div class="kv" style="border:none;padding:0"><span><b>${t.market.toUpperCase()} ${t.dir}</b> · ${t.status==="running"?"Running":"Pending"}</span>
-     <b style="color:${r>=0?"var(--green)":"var(--red)"}">${t.status==="running"?(r>=0?"+":"")+r.toFixed(2)+"R":""}</b></div>
-     <div class="muted" style="margin:2px 0 8px">${STRATEGIES[t.strategy||"trend"].name} · Grade ${t.grade}${t.be?" · breakeven set":""}</div>
-     <div class="pbar"><i style="width:${pctBar}%;background:${r>=0?"var(--green)":"var(--red)"}"></i></div>
-     <div class="kv" style="border:none;padding:6px 0 0"><span class="muted">Entry</span><b>${fmt(t.entry,dec)}</b></div>
-     <div class="kv" style="border:none;padding:2px 0"><span class="muted">Stop-loss</span><b style="color:var(--red)">${fmt(t.sl,dec)}</b></div>
-     <div class="kv" style="border:none;padding:2px 0"><span class="muted">Take-profit</span><b style="color:var(--green)">${fmt(t.tp,dec)}</b></div>
-     </div>`}).join("")
-    :'<p class="muted">No running or pending trades. A Grade A/A+ setup opens one automatically.</p>';
-  if(legacyOpen.length)html+=legacyOpen.map(t=>{const d=DATA[t.market];
-    const r=d&&t.status==="running"?tradeR(t,d.price):0;
-    return `<p class="muted" style="margin:6px 0">Legacy · ${t.market.toUpperCase()} ${t.dir} · ${STRATEGIES[t.strategy||"trend"].name} · ${t.status==="running"?"Running "+(r>=0?"+":"")+r.toFixed(2)+"R":"Pending"} — removed strategy, closes at TP/SL, no new trades.</p>`}).join("");
+  let html='<div id="openTrades">'+openTradesHtml()+'</div>';
   // whole-month calendar card + closed trades grouped by date
   const now=new Date(), mStart=new Date(now.getFullYear(),now.getMonth(),1).getTime();
   const mDays=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
