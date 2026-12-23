@@ -460,7 +460,8 @@ function planInner(m,stratId){
       stateTxt="zone tapped 2 times — ignored, no alert";
     }
     else if(sig&&sig.status==="armed"){
-      grade=aligned>=3?(sig.tap===1?"A+":"A"):"B";
+      // A+ = 1st tap AND zone under 40 pips; 40-60 pip half-zone or 2nd tap = A.
+      grade=aligned>=3?((sig.tap===1&&sig.zonePips<40)?"A+":"A"):"B";
       stateTxt=sig.kind+" zone "+fmt(sig.zoneBot+off,m.dec)+"–"+fmt(sig.zoneTop+off,m.dec)+" · tap "+sig.tap+" limit set"+(sig.entryHalf?" · entry half zone ("+Math.round(sig.zonePips)+" pips)":"")+", waiting retrace";
     }
     else if(sig&&sig.status==="tapped"){grade="B";stateTxt=sig.kind+" zone tap "+sig.taps+" done · waiting price to leave zone for tap "+sig.tap;}
