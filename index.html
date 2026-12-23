@@ -773,11 +773,16 @@ async function subscribePush(){
 async function sendSetupPush(m,pl){
   try{
     if(typeof TOKEN==="undefined"||!TOKEN)return;
+    const body=m.name+" "+(pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT")+" · Grade "+pl.grade+" · confidence "+(pl.score>0?"+":"")+pl.score+"/100\n"
+      +STRATEGIES[pl.strategy].name+" · "+pl.aligned+"/"+pl.totalTf+" timeframes aligned\n"
+      +"🎯 Entry "+fmt(pl.entry,m.dec)+"\n🛑 Stop-loss "+fmt(pl.sl,m.dec)+"\n✅ Take-profit "+fmt(pl.tp,m.dec)
+      +(pl.biasAgainst?"\n⚠️ Against market bias — Reduce risk to HALF — 0.5%":"")
+      +"\nReward:risk "+pl.rr.toFixed(2)+" · size @"+(pl.biasAgainst?"0.5% (half)":"1%")+" risk: "+pl.size.toFixed(3)+" units"
+      +"\nPaper-trading signal only. No profit is guaranteed.";
     await fetch(SUPABASE_URL+"/functions/v1/send-push",{method:"POST",
       headers:{"apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"},
       body:JSON.stringify({type:"setup",key:pl.strategy+"-"+m.id+"-"+pl.grade+pl.dir+"-"+Math.round(pl.entry),
-        title:"⭐ "+pl.grade+" SETUP — "+m.name+" "+pl.dir,
-        body:"Entry "+fmt(pl.entry,m.dec)+" · SL "+fmt(pl.sl,m.dec)+" · TP "+fmt(pl.tp,m.dec)+(pl.biasAgainst?" · ⚠️ AGAINST BIAS — HALF RISK 0.5%":"")})});
+        title:"⭐ "+pl.grade+" SETUP",body})});
   }catch(e){}
 }
 async function sendTestAlert(){

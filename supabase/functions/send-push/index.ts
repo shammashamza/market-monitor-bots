@@ -102,18 +102,25 @@ function tradeEvent(rec: any, old: any): { key: string; title: string; body: str
   const t = rec?.data; if (!t?.id) return null;
   const o = old?.data;
   const name = t.market === "gold" ? "Gold" : t.market === "us100" ? "US100" : "S&P 500";
-  const half = t.biasAgainst ? " · ⚠️ AGAINST BIAS — HALF RISK 0.5%" : "";
-  const levels = `Entry ${fmt(t.entry)} · SL ${fmt(t.sl)} · TP ${fmt(t.tp)}${half}`;
+  const strat = t.strategy === "bos" ? "⚡ SMSFX BOS 1m" : t.strategy === "smc" ? "🧠 SMC Sweep + FVG 3R" : "📈 Trend A/A+";
+  const card = (note: string) =>
+    `${name} ${t.dir === "LONG" ? "🟢 LONG" : "🔴 SHORT"} · Grade ${t.grade || "A"}\n` +
+    `${strat} · ${(t.rr || 1.67).toFixed(2)}R target\n` +
+    `🎯 Entry ${fmt(t.entry)}\n🛑 Stop-loss ${fmt(t.sl)}\n✅ Take-profit ${fmt(t.tp)}` +
+    (t.biasAgainst ? `\n⚠️ Against market bias — Half risk — 0.5%` : "") +
+    `\n${note}`;
   if (t.status === "running" && o?.status !== "running" && !t.be)
-    return { key: `${t.id}:running`, title: `▶️ TRADE RUNNING — ${name} ${t.dir}`, body: levels };
+    return { key: `${t.id}:running`, title: "▶️ TRADE RUNNING", body: card("Entry reached — trade is live.") };
   if (t.status === "running" && t.be && !o?.be)
-    return { key: `${t.id}:be`, title: `🛡️ ${t.bePips ? "+" + t.bePips + " PIPS" : "1:1"} — MOVE TO BREAKEVEN`, body: `${name} ${t.dir} · SL to entry ${fmt(t.entry)}${half}` };
+    return { key: `${t.id}:be`, title: `🛡️ ${t.bePips ? "+" + t.bePips + " PIPS" : "1:1"} — MOVE TO BREAKEVEN`,
+      body: card(`Price reached ${t.bePips ? "+" + t.bePips + " pips" : "+1R"}. Move stop-loss to entry ${fmt(t.entry)} — trade is now risk-free.`) };
   if (t.status === "win" && o?.status !== "win")
-    return { key: `${t.id}:win`, title: t.strategy === "bos" ? "🎯 FULL TP +100 PIPS" : "✅ TRADE WIN", body: `${name} ${t.dir} · TP ${fmt(t.tp)}${half}` };
+    return { key: `${t.id}:win`, title: t.strategy === "bos" ? "🎯 FULL TP +100 PIPS" : `✅ TRADE WIN +${(t.rr || 1.67).toFixed(2)}R`,
+      body: card("Take-profit reached.") };
   if (t.status === "loss" && o?.status !== "loss")
-    return { key: `${t.id}:loss`, title: "❌ TRADE LOSS", body: `${name} ${t.dir} · SL ${fmt(t.sl)}${half}` };
+    return { key: `${t.id}:loss`, title: "❌ TRADE LOSS -1R", body: card("Stop-loss reached.") };
   if (t.status === "be" && o?.status !== "be")
-    return { key: `${t.id}:be-close`, title: "🟡 BREAKEVEN 0R", body: `${name} ${t.dir} closed at entry${half}` };
+    return { key: `${t.id}:be-close`, title: "🟡 BREAKEVEN 0R", body: card("Closed at entry — no loss.") };
   return null;
 }
 
@@ -152,7 +159,7 @@ Deno.serve(async (req) => {
     if (!user) return json({ error: "unauthorized" }, 401);
     if (await inNewsWindow()) return json({ skipped: "news window" });
     if (!await claimEvent("setup:" + payload.key)) return json({ skipped: "duplicate" });
-    return json(await broadcast(String(payload.title).slice(0, 120), String(payload.body || "").slice(0, 240), "setup:" + payload.key));
+    return json(await broadcast(String(payload.title).slice(0, 120), String(payload.body || "").slice(0, 1000), "setup:" + payload.key));
   }
 
   return json({ error: "unknown payload" }, 400);
