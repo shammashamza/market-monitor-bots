@@ -72,7 +72,16 @@ function manage(t: any, price: number, news: boolean): boolean {
 
 Deno.serve(async (req) => {
   const auth = req.headers.get("authorization") || "";
-  if (auth !== `Bearer ${SERVICE}`) {
+  let authorized = auth === `Bearer ${SERVICE}`;
+  if (!authorized) {
+    // pg_cron calls with a random secret stored in cron_config (service-role only table).
+    const hdr = req.headers.get("x-cron-secret") || "";
+    if (hdr) {
+      const { data } = await db.from("cron_config").select("secret").eq("id", 1).maybeSingle();
+      authorized = !!data && hdr === data.secret;
+    }
+  }
+  if (!authorized) {
     return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
   }
   const px = await prices();
