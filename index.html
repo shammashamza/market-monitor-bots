@@ -454,6 +454,10 @@ function plan(m,stratId){
 }
 function renderSignal(m){
   const pl=plan(m), live=(pl.grade==="A+"||pl.grade==="A");
+  const keepSess=(document.getElementById("sessions")||{}).innerHTML||"";
+  const keepTf=(document.getElementById("tfcounter")||{}).innerHTML||"";
+  const keepSessKey=(document.getElementById("sessions")||{dataset:{}}).dataset.key||"";
+  const keepTfKey=(document.getElementById("tfcounter")||{dataset:{}}).dataset.key||"";
   const cls=pl.dir==="LONG"?"buy":"sell";
   document.getElementById("signal").innerHTML=`
    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${ACTIVE_STRATEGIES.map(id=>`<button onclick="setStrategy('${id}')" style="flex:1 1 30%;padding:8px 2px;font-size:13px;border-radius:8px;border:1px solid var(--border,#333);cursor:pointer;font-weight:${id===strategy?"800":"400"};background:${id===strategy?"var(--gold,#d4a017)":"transparent"};color:${id===strategy?"#111":"inherit"}">${STRATEGIES[id].name}</button>`).join("")}</div>
@@ -470,8 +474,10 @@ function renderSignal(m){
      <div class="card" style="padding:12px"><div class="muted">Position size</div><div style="font-size:20px;font-weight:800">${pl.size.toFixed(3)} units</div></div>
    </div>
    <p class="muted" style="margin:8px 0">📐 ${pl.tf.label}<br>Move SL to breakeven at ${pl.bePips?"+"+pl.bePips+" pips":"+1R"} (${fmt(pl.dir==="LONG"?pl.entry+pl.riskDist*(pl.beR||1):pl.entry-pl.riskDist*(pl.beR||1),m.dec)}). Max ${pl.maxDay||2} trades/day · max daily loss 2%. ${live?"Invalidated beyond stop-loss.":"Levels activate only when grade improves to A or A+."}</p>
-   <div id="sessions"></div>
-   <div id="tfcounter"></div>`;
+   <div id="sessions">${keepSess}</div>
+   <div id="tfcounter">${keepTf}</div>`;
+  if(keepSessKey)document.getElementById("sessions").dataset.key=keepSessKey;
+  if(keepTfKey)document.getElementById("tfcounter").dataset.key=keepTfKey;
   // Price ladder beside the chart: TP / Entry / Now / SL on one scale
   const hi=Math.max(pl.tp,pl.sl,m.price), lo=Math.min(pl.tp,pl.sl,m.price), span=(hi-lo)||1;
   const pos=v=>((hi-v)/span*100).toFixed(1);
@@ -520,10 +526,16 @@ function tickSessions(){
     return `<div class="sess"><span><span class="dot" style="background:${on?"var(--green)":"#475569"}"></span>${x.name}</span>
     <span>${on?'<b style="color:var(--green)">OPEN</b>':'<span class="muted">closed</span>'} <span class="muted">${localRange(x.tz,...x.s,...x.e)}</span></span></div>`}).join("");
   const overlap=inSession("Europe/London",8,0,16,30)&&inSession("America/New_York",9,30,16,0);
-  el.innerHTML=`<div class="sig ${open?"buy":"sell"}" style="font-size:20px">${open?"🟢 Market OPEN":"🔴 Market CLOSED"}</div>
-   <div class="muted">${m.name} · ${open?"closes":"opens"} in ${fmtLeft(left)} (${nx?nx.toLocaleString([],{weekday:"short",hour:"2-digit",minute:"2-digit",hour12:false}):"—"} your time) · 24/5, daily break 17:00–18:00 ET</div>
+  const key=m.id+"|"+open+"|"+rows+"|"+overlap;
+  if(el.dataset.key!==key){
+    el.dataset.key=key;
+    el.innerHTML=`<div class="sig ${open?"buy":"sell"}" style="font-size:20px">${open?"🟢 Market OPEN":"🔴 Market CLOSED"}</div>
+   <div class="muted" id="sessSub"></div>
    ${rows}
    <div class="muted" style="margin-top:6px">${overlap?"🔥 London + New York overlap — highest liquidity":"Session times shown in your local time"}</div>`;
+  }
+  const sub=document.getElementById("sessSub");
+  if(sub)sub.textContent=m.name+" · "+(open?"closes":"opens")+" in "+fmtLeft(left)+" ("+(nx?nx.toLocaleString([],{weekday:"short",hour:"2-digit",minute:"2-digit",hour12:false}):"—")+" your time) · 24/5, daily break 17:00–18:00 ET";
 }
 function tfLeft(sec){const now=Math.floor(Date.now()/1000);return sec-(now%sec);}
 function fmtLeft(sec){const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;
@@ -533,17 +545,29 @@ function tickCounter(){
   const pl=plan(DATA[current]);
   if(!isOpenAt(new Date())){const nx=nextChange(false);
     const left=nx?Math.max(0,Math.floor((nx-Date.now())/1000)):0;
-    el.innerHTML=`<div class="muted">⏸ TF counter paused — market closed</div>
-     <div class="big" style="color:var(--muted)">${fmtLeft(left)}</div>
+    if(el.dataset.key!=="closed"){
+      el.dataset.key="closed";
+      el.innerHTML=`<div class="muted">⏸ TF counter paused — market closed</div>
+     <div class="big" id="tfBig" style="color:var(--muted)"></div>
      <div id="tfbar"><i style="width:0%"></i></div>
      <div class="muted">Candle countdown resumes at market open (${nx?nx.toLocaleString([],{weekday:"short",hour:"2-digit",minute:"2-digit",hour12:false}):"—"} your time). No counting during closed hours.</div>`;
+    }
+    const b=document.getElementById("tfBig"); if(b)b.textContent=fmtLeft(left);
     return;}
   const secs={"1":60,"3":180,"5":300,"15":900,"60":3600,"240":14400}[pl.tf.iv];
   const left=tfLeft(secs), pct=Math.round((1-left/secs)*100);
-  el.innerHTML=`<div class="muted">⏱ ${pl.tf.iv}m candle closes in</div>
-   <div class="big">${fmtLeft(left)}</div>
-   <div id="tfbar"><i style="width:${pct}%"></i></div>
-   <div class="muted">${pl.reads.map(r=>r.label+" "+fmtLeft(tfLeft({"1m":60,"3m":180,"5m":300,"15m":900,"1h":3600,"4h":14400}[r.label]))).join(" · ")} — signal re-checks at candle close</div>`;
+  const key="open|"+pl.tf.iv+"|"+pl.reads.map(r=>r.label).join(",");
+  if(el.dataset.key!==key){
+    el.dataset.key=key;
+    el.innerHTML=`<div class="muted">⏱ ${pl.tf.iv}m candle closes in</div>
+   <div class="big" id="tfBig"></div>
+   <div id="tfbar"><i id="tfFill" style="width:0%"></i></div>
+   <div class="muted" id="tfSub"></div>`;
+  }
+  const b=document.getElementById("tfBig"); if(b)b.textContent=fmtLeft(left);
+  const f=document.getElementById("tfFill"); if(f)f.style.width=pct+"%";
+  const sub=document.getElementById("tfSub");
+  if(sub)sub.textContent=pl.reads.map(r=>r.label+" "+fmtLeft(tfLeft({"1m":60,"3m":180,"5m":300,"15m":900,"1h":3600,"4h":14400}[r.label]))).join(" · ")+" — signal re-checks at candle close";
 }
 setInterval(()=>{tickCounter();tickSessions();},1000);
 // ---- Paper trade lifecycle: pending -> running -> 1:1 breakeven -> TP/SL result ----
