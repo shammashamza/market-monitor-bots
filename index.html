@@ -359,7 +359,7 @@ function startBosFeed(){
         BOS_LIVE_T=Date.now();
         DATA.gold.price=b.c+bosOff();
         updateTrades(); checkAPlus();
-        const ot=document.getElementById("openTrades"); if(ot)ot.innerHTML=openTradesHtml();
+        updateOpenTrades();
         if(strategy==="bos"&&current==="gold")renderSignal(DATA.gold);
       }
     }
@@ -479,6 +479,7 @@ function renderSignal(m){
   const keepTf=(document.getElementById("tfcounter")||{}).innerHTML||"";
   const keepSessKey=(document.getElementById("sessions")||{dataset:{}}).dataset.key||"";
   const keepTfKey=(document.getElementById("tfcounter")||{dataset:{}}).dataset.key||"";
+  const keepOpen=(document.getElementById("openTrades")||{}).innerHTML||"";
   const cls=pl.dir==="LONG"?"buy":"sell";
   document.getElementById("signal").innerHTML=`
    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${ACTIVE_STRATEGIES.map(id=>`<button onclick="setStrategy('${id}')" style="flex:1 1 30%;padding:8px 2px;font-size:13px;border-radius:8px;border:1px solid var(--border,#333);cursor:pointer;font-weight:${id===strategy?"800":"400"};background:${id===strategy?"var(--gold,#d4a017)":"transparent"};color:${id===strategy?"#111":"inherit"}">${STRATEGIES[id].name}</button>`).join("")}</div>
@@ -495,6 +496,7 @@ function renderSignal(m){
      <div class="card" style="padding:12px"><div class="muted">Position size</div><div style="font-size:20px;font-weight:800">${pl.size.toFixed(3)} units</div></div>
    </div>
    <p class="muted" style="margin:8px 0">📐 ${pl.tf.label}<br>Move SL to breakeven at ${pl.bePips?"+"+pl.bePips+" pips":"+1R"} (${fmt(pl.dir==="LONG"?pl.entry+pl.riskDist*(pl.beR||1):pl.entry-pl.riskDist*(pl.beR||1),m.dec)}). Max ${pl.maxDay||2} trades/day · max daily loss 2%. ${live?"Invalidated beyond stop-loss.":"Levels activate only when grade improves to A or A+."}</p>
+   <div id="openTrades">${keepOpen}</div>
    <div id="sessions">${keepSess}</div>
    <div id="tfcounter">${keepTf}</div>`;
   if(keepSessKey)document.getElementById("sessions").dataset.key=keepSessKey;
@@ -710,6 +712,7 @@ function periodStart(p){const d=new Date();d.setHours(0,0,0,0);
   if(p==="week"){const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);}
   if(p==="month")d.setDate(1);
   return d.getTime();}
+function updateOpenTrades(){const ot=document.getElementById("openTrades");if(ot)ot.innerHTML=openTradesHtml();}
 function openTradesHtml(){
   const trades=getTrades();
   const runningAll=trades.filter(t=>(t.status==="running"||t.status==="pending")&&MARKETS.some(m=>m.id===t.market));
@@ -787,7 +790,7 @@ function renderResults(){
   if(legacyClosed.length){const w=legacyClosed.filter(t=>t.status==="win").length,l=legacyClosed.filter(t=>t.status==="loss").length,b=legacyClosed.filter(t=>t.status==="be").length;
     const nr=legacyClosed.reduce((a,t)=>a+(t.resultR||0),0);
     statsHtml+=`<div class="kv"><span class="muted">Legacy (removed strategies) · overall</span><b>${w}W · ${l}L · ${b}BE &nbsp; <span style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</span></b></div>`;}
-  let html='<div id="openTrades">'+openTradesHtml()+'</div>';
+  let html='';
   // whole-month calendar card + closed trades grouped by date
   const now=new Date(), mStart=new Date(now.getFullYear(),now.getMonth(),1).getTime();
   const mDays=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
@@ -995,7 +998,7 @@ async function refresh(){
   try{SMC=await (await fetch("smc.json?t="+Date.now())).json();}catch(e){}
   try{MAGIC=await (await fetch("magic.json?t="+Date.now())).json();}catch(e){}
   try{STRUCT=await (await fetch("structure.json?t="+Date.now())).json();}catch(e){}
-  render();updateTrades();checkAPlus();renderResults();
+  render();updateTrades();checkAPlus();renderResults();updateOpenTrades();
 }
 startBosFeed();refresh();chart();setInterval(refresh,60000);
 if(new URLSearchParams(location.search).get("test")==="aplus")
