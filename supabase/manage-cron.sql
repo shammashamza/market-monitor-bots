@@ -20,6 +20,8 @@ begin
       url := 'https://rlrmkukmrmrkyszhkvtw.supabase.co/functions/v1/manage-trades',
       headers := jsonb_build_object(
         'Content-Type','application/json',
+        'apikey','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJscm1rdWttcm1ya3lzemhrdnR3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczNjMxMzcsImV4cCI6MjExMjkzOTEzN30.Kk53IUqijgEWDx248TCENcyEF3NWim_OSD-71zyhtqM',
+        'Authorization','Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJscm1rdWttcm1ya3lzemhrdnR3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczNjMxMzcsImV4cCI6MjExMjkzOTEzN30.Kk53IUqijgEWDx248TCENcyEF3NWim_OSD-71zyhtqM',
         'x-cron-secret','%s'),
       body := '{}'::jsonb);
   $cmd$, s));
