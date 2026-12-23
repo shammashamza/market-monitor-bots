@@ -49,8 +49,9 @@ async function telegramSend(title: string, body: string) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ chat_id: chatId, text: `${title}\n${body}` }),
     });
+    if (!r.ok) console.log("telegram failed", r.status, await r.text());
     return r.ok;
-  } catch { return false; }
+  } catch (e) { console.log("telegram error", String(e)); return false; }
 }
 
 async function broadcast(title: string, body: string, tag: string) {
@@ -69,13 +70,16 @@ async function broadcast(title: string, body: string, tag: string) {
       sent++;
     } catch (e) {
       const code = (e as { statusCode?: number }).statusCode;
+      console.log("push failed", code, String((e as Error).message ?? e));
       if (code === 404 || code === 410) {
         await db.from("push_subscriptions").delete().eq("endpoint", s.endpoint);
         pruned++;
       }
     }
   }
-  return { sent, pruned, total: subs?.length ?? 0, telegram };
+  const result = { sent, pruned, total: subs?.length ?? 0, telegram };
+  console.log("broadcast", tag, JSON.stringify(result));
+  return result;
 }
 
 async function inNewsWindow(): Promise<boolean> {
