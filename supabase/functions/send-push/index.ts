@@ -26,8 +26,9 @@ async function vapid() {
   const row = { id: 1, vapid_public: keys.publicKey, vapid_private: keys.privateKey };
   const { error } = await db.from("push_config").insert(row);
   if (error) { // lost a race: read the winner
-    const { data: again } = await db.from("push_config").select("*").eq("id", 1).single();
-    return again;
+    const { data: again, error: readErr } = await db.from("push_config").select("*").eq("id", 1).maybeSingle();
+    if (again) return again;
+    throw new Error("push_config insert failed: " + error.message + " | read: " + (readErr?.message ?? "no row"));
   }
   return row;
 }
@@ -116,8 +117,12 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const url = new URL(req.url);
   if (req.method === "GET" && url.searchParams.get("action") === "vapid") {
-    const v = await vapid();
-    return json({ publicKey: v.vapid_public });
+    try {
+      const v = await vapid();
+      return json({ publicKey: v.vapid_public });
+    } catch (e) {
+      return json({ error: String((e as Error).message ?? e) }, 500);
+    }
   }
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const payload = await req.json().catch(() => null);
