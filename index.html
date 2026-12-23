@@ -608,7 +608,7 @@ async function syncServerTrades(){if(typeof TOKEN==="undefined"||!TOKEN)return;
    const key=st.id+":"+(ev||"");
    if(ev&&!seen.includes(key)&&(Date.now()-(st.activatedAt||st.closedAt||st.openedAt||0)<864e5)){
      const m=MARKETS.find(x=>x.id===st.market);const d=DATA[st.market];
-     if(m&&d){showPopup(ev==="running"?"▶️ TRADE RUNNING":ev==="be"&&st.status==="running"?(st.bePips?"🛡️ +"+st.bePips+" PIPS — MOVE TO BREAKEVEN":"🛡️ 1:1 REACHED — MOVE TO BREAKEVEN"):ev==="win"?"✅ TRADE WIN":ev==="loss"?"❌ TRADE LOSS -1R":"🟡 BREAKEVEN 0R",d,st,"Server trade — same for all subscribers.");}
+     if(m&&d){showPopup(ev==="running"?"▶️ TRADE RUNNING":ev==="be"&&st.status==="running"?(st.bePips?"🛡️ +"+st.bePips+" PIPS — MOVE TO BREAKEVEN":"🛡️ 1:1 REACHED — MOVE TO BREAKEVEN"):ev==="win"?(st.strategy==="bos"?"🎯 FULL TP +100 PIPS":"✅ TRADE WIN"):ev==="loss"?"❌ TRADE LOSS -1R":"🟡 BREAKEVEN 0R",d,st,"Server trade — same for all subscribers.");}
      seen.push(key);}}
   localStorage.setItem("mmb-seen-events",JSON.stringify(seen.slice(-200)));
   if(changed)localStorage.setItem("mmb-trades",JSON.stringify(trades));
@@ -668,7 +668,7 @@ function updateTrades(){
         open.status=tpHit?"win":beHit&&!slHit?"be":"loss";
         open.closedAt=Date.now();open.closePrice=price;
         open.resultR=open.status==="win"?(open.rr||1.67):open.status==="be"?0:-1;changed=true;
-        showPopup(open.status==="win"?"✅ TRADE WIN +"+(open.rr||1.67).toFixed(2)+"R":open.status==="be"?"🟡 BREAKEVEN 0R":"❌ TRADE LOSS -1R",
+        showPopup(open.status==="win"?(open.strategy==="bos"?"🎯 FULL TP +100 PIPS":"✅ TRADE WIN +"+(open.rr||1.67).toFixed(2)+"R"):open.status==="be"?"🟡 BREAKEVEN 0R":"❌ TRADE LOSS -1R",
           d,open,"Closed at "+fmt(price,d.dec)+". Result saved to your calendar.");}
     }}}
   if(changed)saveTrades(trades);
