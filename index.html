@@ -980,6 +980,12 @@ async function refresh(){
 startBosFeed();refresh();chart();setInterval(refresh,60000);
 if(new URLSearchParams(location.search).get("test")==="aplus")
   setTimeout(()=>{const m=DATA[current];if(m)showAPlus(m,plan(m));},2500);
+if(new URLSearchParams(location.search).get("test")==="fulltp")
+  setTimeout(()=>{const m=DATA.gold||{name:"Gold",dec:2,price:3642.50};
+    const entry=Math.round((m.price-10)*100)/100;
+    showPopup("🎯 FULL TP +100 PIPS",m,{dir:"LONG",grade:"A+",strategy:"bos",rr:100/30,
+      entry:entry,sl:entry-3,tp:entry+10},
+      "Sample pop-up — no trade saved. Closed at "+fmt(entry+10,m.dec)+".");},2500);
 
 // ---- High-impact news: list + 30-min pop-up ----
 let NEWS=[];
