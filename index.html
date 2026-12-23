@@ -725,19 +725,52 @@ async function phoneNotify(title,body){if(localStorage.getItem("mmb-notify")==="
  if(navigator.serviceWorker){const r=await navigator.serviceWorker.getRegistration();if(r&&r.showNotification){await r.showNotification(title,{body,icon:"icon.png",badge:"icon.png",vibrate:[250,100,250,100,500],silent:false,renotify:true,tag:"mmb-alert"});return;}}
  new Notification(title,{body,icon:"icon.png"});
 }catch(e){}}
+// ---- Web Push: closed-app notifications via Supabase Edge Function ----
+function urlB64ToUint8(b64){const pad="=".repeat((4-b64.length%4)%4);const raw=atob((b64+pad).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));}
+async function subscribePush(){
+  try{
+    if(!("serviceWorker" in navigator)||!("PushManager" in window))return false;
+    if(typeof TOKEN==="undefined"||!TOKEN)return false;
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub){
+      const r=await fetch(SUPABASE_URL+"/functions/v1/send-push?action=vapid",{headers:{"apikey":SUPABASE_ANON_KEY}});
+      const d=await r.json();if(!d.publicKey)return false;
+      sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToUint8(d.publicKey)});
+    }
+    const user=await sbFetch("/auth/v1/user");
+    const j=sub.toJSON();
+    await sbFetch("/rest/v1/push_subscriptions",{method:"POST",headers:{"Prefer":"resolution=merge-duplicates"},
+      body:JSON.stringify({user_id:user.id,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth})});
+    return true;
+  }catch(e){return false;}
+}
+async function sendSetupPush(m,pl){
+  try{
+    if(typeof TOKEN==="undefined"||!TOKEN)return;
+    await fetch(SUPABASE_URL+"/functions/v1/send-push",{method:"POST",
+      headers:{"apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"},
+      body:JSON.stringify({type:"setup",key:pl.strategy+"-"+m.id+"-"+pl.grade+pl.dir+"-"+Math.round(pl.entry),
+        title:"⭐ "+pl.grade+" SETUP — "+m.name+" "+pl.dir,
+        body:"Entry "+fmt(pl.entry,m.dec)+" · SL "+fmt(pl.sl,m.dec)+" · TP "+fmt(pl.tp,m.dec)+(pl.biasAgainst?" · ⚠️ AGAINST BIAS — HALF RISK 0.5%":"")})});
+  }catch(e){}
+}
 async function enableNotifications(){
  if(window.Notification&&Notification.permission==="granted"&&localStorage.getItem("mmb-notify")!=="off"){localStorage.setItem("mmb-notify","off");updateNotifBtn();alert("Notifications turned off.");return;}
  localStorage.setItem("mmb-notify","on");
  if(!window.Notification){alert("Notifications not supported here. On iPhone: Share → Add to Home Screen, open the app from there, then tap 🔔 Notification.");return;}
  const perm=await Notification.requestPermission();
  updateNotifBtn();
- if(perm==="granted")phoneNotify("🔔 Market Monitor alerts on","Grade A/A+ setups and red-folder news will pop up on your phone.");
+  if(perm==="granted"){const push=await subscribePush();
+    phoneNotify("🔔 Market Monitor alerts on",push?"Closed-app push is ON — setups, entry, breakeven, TP/SL will reach this phone.":"Alerts on while app is open. For closed-app push: open from Home Screen icon, log in, tap 🔔 again.");}
  else alert("Notifications blocked. Enable them in your phone/browser settings for this site.");
 }
 function updateNotifBtn(){const b=document.getElementById("notifBtn");if(!b)return;
  b.textContent=(window.Notification&&Notification.permission==="granted"&&localStorage.getItem("mmb-notify")!=="off")?"🔔 Notification: On":"🔕 Notification: Off";}
 if(navigator.serviceWorker)navigator.serviceWorker.register("sw.js").catch(()=>{});
-document.addEventListener("DOMContentLoaded",updateNotifBtn);
+document.addEventListener("DOMContentLoaded",()=>{updateNotifBtn();
+  if(window.Notification&&Notification.permission==="granted"&&localStorage.getItem("mmb-notify")!=="off")
+    setTimeout(subscribePush,6000);});
 function showPopup(title,m,tr,note){phoneNotify(title,(m?m.name+" ":"")+(note||""));
   document.getElementById("aplusBox").innerHTML=`
    <div class="big">${title}</div>
@@ -908,7 +941,7 @@ function checkAPlus(){
     const key="mmb-aplus-shown-"+strategy+"-"+m.id;
     if(localStorage.getItem(key)===sig)continue;
     localStorage.setItem(key,sig);
-    showAPlus(d,pl);return;}
+    showAPlus(d,pl);sendSetupPush(d,pl);return;}
 }
 function showAPlus(m,pl){
   const cls=pl.dir==="LONG"?"buy":"sell";

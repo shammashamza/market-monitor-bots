@@ -1,0 +1,134 @@
+// Market Monitor Web Push sender.
+// - GET  ?action=vapid            -> { publicKey } (generates+stores VAPID once)
+// - POST {type:"setup",key,title,body}   (authenticated user; deduped by key)
+// - POST DB webhook payload for public.server_trades insert/update
+//        (Authorization: Bearer <service role key> set in webhook headers)
+// Sends to every push_subscriptions row; prunes dead endpoints (404/410).
+import webpush from "npm:web-push@3.6.7";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const SB_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
+const db = createClient(SB_URL, SERVICE);
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+};
+const json = (o: unknown, status = 200) =>
+  new Response(JSON.stringify(o), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+async function vapid() {
+  const { data } = await db.from("push_config").select("*").eq("id", 1).maybeSingle();
+  if (data) return data;
+  const keys = webpush.generateVAPIDKeys();
+  const row = { id: 1, vapid_public: keys.publicKey, vapid_private: keys.privateKey };
+  const { error } = await db.from("push_config").insert(row);
+  if (error) { // lost a race: read the winner
+    const { data: again } = await db.from("push_config").select("*").eq("id", 1).single();
+    return again;
+  }
+  return row;
+}
+
+async function claimEvent(key: string): Promise<boolean> {
+  const { error } = await db.from("push_events").insert({ key });
+  return !error; // duplicate key -> already sent
+}
+
+async function broadcast(title: string, body: string, tag: string) {
+  const v = await vapid();
+  webpush.setVapidDetails("mailto:admin@market-monitor.app", v.vapid_public, v.vapid_private);
+  const { data: subs } = await db.from("push_subscriptions").select("*");
+  let sent = 0, pruned = 0;
+  for (const s of subs ?? []) {
+    try {
+      await webpush.sendNotification(
+        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+        JSON.stringify({ title, body, tag, url: "./" }),
+        { TTL: 3600, urgency: "high" },
+      );
+      sent++;
+    } catch (e) {
+      const code = (e as { statusCode?: number }).statusCode;
+      if (code === 404 || code === 410) {
+        await db.from("push_subscriptions").delete().eq("endpoint", s.endpoint);
+        pruned++;
+      }
+    }
+  }
+  return { sent, pruned, total: subs?.length ?? 0 };
+}
+
+async function inNewsWindow(): Promise<boolean> {
+  try {
+    const r = await fetch("https://nfs.faireconomy.media/ff_calendar_thisweek.json");
+    if (!r.ok) return false;
+    const data = await r.json();
+    const now = Date.now();
+    return data.some((e: { impact: string; country: string; date: string }) =>
+      (e.impact === "High" || e.impact === "Medium") && e.country === "USD" &&
+      now >= new Date(e.date).getTime() - 30 * 60000 &&
+      now <= new Date(e.date).getTime() + 15 * 60000);
+  } catch { return false; }
+}
+
+const fmt = (n: number) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+// deno-lint-ignore no-explicit-any
+function tradeEvent(rec: any, old: any): { key: string; title: string; body: string } | null {
+  const t = rec?.data; if (!t?.id) return null;
+  const o = old?.data;
+  const name = t.market === "gold" ? "Gold" : t.market === "us100" ? "US100" : "S&P 500";
+  const half = t.biasAgainst ? " · ⚠️ AGAINST BIAS — HALF RISK 0.5%" : "";
+  const levels = `Entry ${fmt(t.entry)} · SL ${fmt(t.sl)} · TP ${fmt(t.tp)}${half}`;
+  if (t.status === "running" && o?.status !== "running" && !t.be)
+    return { key: `${t.id}:running`, title: `▶️ TRADE RUNNING — ${name} ${t.dir}`, body: levels };
+  if (t.status === "running" && t.be && !o?.be)
+    return { key: `${t.id}:be`, title: `🛡️ ${t.bePips ? "+" + t.bePips + " PIPS" : "1:1"} — MOVE TO BREAKEVEN`, body: `${name} ${t.dir} · SL to entry ${fmt(t.entry)}${half}` };
+  if (t.status === "win" && o?.status !== "win")
+    return { key: `${t.id}:win`, title: t.strategy === "bos" ? "🎯 FULL TP +100 PIPS" : "✅ TRADE WIN", body: `${name} ${t.dir} · TP ${fmt(t.tp)}${half}` };
+  if (t.status === "loss" && o?.status !== "loss")
+    return { key: `${t.id}:loss`, title: "❌ TRADE LOSS", body: `${name} ${t.dir} · SL ${fmt(t.sl)}${half}` };
+  if (t.status === "be" && o?.status !== "be")
+    return { key: `${t.id}:be-close`, title: "🟡 BREAKEVEN 0R", body: `${name} ${t.dir} closed at entry${half}` };
+  return null;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const url = new URL(req.url);
+  if (req.method === "GET" && url.searchParams.get("action") === "vapid") {
+    const v = await vapid();
+    return json({ publicKey: v.vapid_public });
+  }
+  if (req.method !== "POST") return json({ error: "method" }, 405);
+  const payload = await req.json().catch(() => null);
+  if (!payload) return json({ error: "bad json" }, 400);
+
+  // DB webhook: server_trades changed
+  if (payload.table === "server_trades" && payload.record) {
+    const auth = req.headers.get("authorization") || "";
+    if (auth !== `Bearer ${SERVICE}`) return json({ error: "unauthorized" }, 401);
+    const ev = tradeEvent(payload.record, payload.old_record);
+    if (!ev) return json({ skipped: "no event" });
+    if (ev.key.endsWith(":running") && await inNewsWindow())
+      return json({ skipped: "news window" });
+    if (!await claimEvent(ev.key)) return json({ skipped: "duplicate" });
+    return json(await broadcast(ev.title, ev.body, ev.key));
+  }
+
+  // Setup alert from a signed-in user's app (deduped globally by key)
+  if (payload.type === "setup" && payload.key && payload.title) {
+    const auth = req.headers.get("authorization") || "";
+    const userDb = createClient(SB_URL, ANON, { global: { headers: { Authorization: auth } } });
+    const { data: { user } } = await userDb.auth.getUser();
+    if (!user) return json({ error: "unauthorized" }, 401);
+    if (await inNewsWindow()) return json({ skipped: "news window" });
+    if (!await claimEvent("setup:" + payload.key)) return json({ skipped: "duplicate" });
+    return json(await broadcast(String(payload.title).slice(0, 120), String(payload.body || "").slice(0, 240), "setup:" + payload.key));
+  }
+
+  return json({ error: "unknown payload" }, 400);
+});
