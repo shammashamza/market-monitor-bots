@@ -8,35 +8,19 @@ const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const db = createClient(SB_URL, SERVICE);
 
 
-const DERIV: Record<string, string> = { gold: "frxXAUUSD", us100: "OTC_NDX", spx: "OTC_SPC" };
-function derivPrice(symbol: string): Promise<number> {
-  return new Promise((resolve) => {
-    let done = false;
-    const finish = (v: number) => { if (!done) { done = true; resolve(v); } };
-    try {
-      const ws = new WebSocket("wss://ws.derivws.com/websockets/v3?app_id=1089");
-      const to = setTimeout(() => { try { ws.close(); } catch { /* */ } finish(0); }, 10000);
-      ws.onopen = () => ws.send(JSON.stringify({
-        ticks_history: symbol, adjust_start_time: 1, count: 2, end: "latest",
-        start: 1, style: "candles", granularity: 60,
-      }));
-      ws.onmessage = (ev) => {
-        let v = 0;
-        try {
-          const d = JSON.parse(String(ev.data));
-          if (d.candles?.length) v = +d.candles[d.candles.length - 1].close;
-        } catch { /* */ }
-        clearTimeout(to); try { ws.close(); } catch { /* */ } finish(v);
-      };
-      ws.onerror = () => { clearTimeout(to); finish(0); };
-    } catch { finish(0); }
-  });
-}
+const YAHOO: Record<string, string> = { gold: "GC=F", us100: "NQ=F", spx: "ES=F" };
 async function prices(): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
-  for (const [market, symbol] of Object.entries(DERIV)) {
-    const v = await derivPrice(symbol);
-    if (v > 0) out[market] = v;
+  for (const [market, y] of Object.entries(YAHOO)) {
+    try {
+      const r = await fetch(
+        "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(y) + "?interval=1m&range=1d",
+        { headers: { "User-Agent": "Mozilla/5.0" } },
+      );
+      const d = await r.json();
+      const v = +(d?.chart?.result?.[0]?.meta?.regularMarketPrice || 0);
+      if (v > 0) out[market] = v;
+    } catch (e) { console.log("yahoo price failed", market, String(e)); }
   }
   return out;
 }

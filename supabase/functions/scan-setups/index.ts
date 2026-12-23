@@ -14,7 +14,7 @@ const MARKETS=[
 ];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const fmt=(n,d=2)=>Number(n).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
- (pure, node-testable)
+// BOS engine (pure)
 // Consolidation = last 30 closed 1m candles are choppy and range-bound:
 // efficiency ratio |net move|/path < 0.20 AND 30-bar range < 8x ATR(14).
 // Big-breakout override: a BOS candle with range >= 3x ATR(14) is
@@ -111,23 +111,23 @@ function bosCompute(candles,pip){
   return setup;
 }
 
-function derivCandles(symbol:string):Promise<any[]>{
- return new Promise((resolve)=>{
-  const out:any[]=[];let done=false;
-  const finish=()=>{if(!done){done=true;resolve(out);}};
-  try{
-   const ws=new WebSocket("wss://ws.derivws.com/websockets/v3?app_id=1089");
-   const to=setTimeout(()=>{try{ws.close();}catch{} finish();},12000);
-   ws.onopen=()=>ws.send(JSON.stringify({ticks_history:symbol,adjust_start_time:1,count:500,end:"latest",start:1,style:"candles",granularity:60}));
-   ws.onmessage=(ev)=>{
-    try{const d=JSON.parse(String(ev.data));
-     if(d.candles){for(const c of d.candles)out.push({t:c.epoch,o:+c.open,h:+c.high,l:+c.low,c:+c.close});}
-    }catch{}
-    clearTimeout(to);try{ws.close();}catch{} finish();
-   };
-   ws.onerror=()=>{clearTimeout(to);finish();};
-  }catch{finish();}
- });
+const YAHOO:Record<string,string>={frxXAUUSD:"GC=F",OTC_NDX:"NQ=F",OTC_SPC:"ES=F"};
+async function derivCandles(symbol:string){
+ const y=YAHOO[symbol]||symbol;
+ try{
+  const r=await fetch("https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(y)+"?interval=1m&range=2d",
+   {headers:{"User-Agent":"Mozilla/5.0"}});
+  const d=await r.json();
+  const res=d?.chart?.result?.[0];
+  if(!res)return [];
+  const ts=res.timestamp||[],q=res.indicators?.quote?.[0]||{};
+  const out:any[]=[];
+  for(let i=0;i<ts.length;i++){
+   if(q.open?.[i]==null||q.close?.[i]==null)continue;
+   out.push({t:ts[i],o:+q.open[i],h:+q.high[i],l:+q.low[i],c:+q.close[i]});
+  }
+  return out.slice(-500);
+ }catch(e){console.log("yahoo candles failed",y,String(e));return [];}
 }
 async function tvReads(m:any){
  const sfx=[["1m","|1"],["3m","|3"],["5m","|5"],["15m","|15"],["1h","|60"],["4h","|240"]];
