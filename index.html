@@ -282,6 +282,10 @@ function bosCompute(candles){
   // Wide zone (>30 pips tall) gets a 40-pip stop instead of 30.
   setup.zonePips=(setup.zoneTop-setup.zoneBot)/0.10;
   setup.slPips=setup.zonePips>30?40:30;
+  // Zone taller than 40 pips: entry from half of the zone (midline).
+  setup.entryHalf=setup.zonePips>40;
+  setup.tooWide=setup.zonePips>60; // zone over 60 pips: no trade
+  if(setup.entryHalf)setup.entry=(setup.zoneTop+setup.zoneBot)/2;
   setup.sl=long?setup.entry-setup.slPips*0.10:setup.entry+setup.slPips*0.10;
   setup.tp=long?setup.entry+TP:setup.entry-TP;
   // Tap counting: price must leave the zone (close beyond edge), then a
@@ -443,6 +447,10 @@ function planInner(m,stratId){
     let grade="C",stateTxt="waiting for BOS zone";
     if(m.id!=="gold")stateTxt="Gold only";
     else if(stale)stateTxt="1m feed stale — no trade";
+    else if(sig&&sig.tooWide){
+      grade="B";
+      stateTxt=sig.kind+" zone "+Math.round(sig.zonePips)+" pips — over 60, no trade, no alert";
+    }
     else if(sig&&sig.cons){
       grade="B";
       stateTxt=sig.kind+" zone in consolidation — no entry, no alert";
@@ -453,7 +461,7 @@ function planInner(m,stratId){
     }
     else if(sig&&sig.status==="armed"){
       grade=aligned>=3?(sig.tap===1?"A+":"A"):"B";
-      stateTxt=sig.kind+" zone "+fmt(sig.zoneBot+off,m.dec)+"–"+fmt(sig.zoneTop+off,m.dec)+" · tap "+sig.tap+" limit set, waiting retrace";
+      stateTxt=sig.kind+" zone "+fmt(sig.zoneBot+off,m.dec)+"–"+fmt(sig.zoneTop+off,m.dec)+" · tap "+sig.tap+" limit set"+(sig.entryHalf?" · entry half zone ("+Math.round(sig.zonePips)+" pips)":"")+", waiting retrace";
     }
     else if(sig&&sig.status==="tapped"){grade="B";stateTxt=sig.kind+" zone tap "+sig.taps+" done · waiting price to leave zone for tap "+sig.tap;}
     else if(sig&&sig.status==="waiting"){grade="B";stateTxt=sig.kind+" zone "+fmt(sig.zoneBot+off,m.dec)+"–"+fmt(sig.zoneTop+off,m.dec)+" · waiting price to leave zone";}
