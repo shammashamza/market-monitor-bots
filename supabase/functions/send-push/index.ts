@@ -39,19 +39,27 @@ async function claimEvent(key: string): Promise<boolean> {
 }
 
 // Telegram mirror: same alerts to Shammas's Telegram bot (if secrets set).
+// TELEGRAM_CHAT_ID may hold several chat IDs separated by commas, e.g.
+// his personal chat plus the members group/channel (-100...), so every
+// member of the group/channel receives the alert.
 async function telegramSend(title: string, body: string) {
   const token = Deno.env.get("TELEGRAM_BOT_TOKEN");
-  const chatId = Deno.env.get("TELEGRAM_CHAT_ID");
-  if (!token || !chatId) return false;
-  try {
-    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text: `${title}\n${body}` }),
-    });
-    if (!r.ok) console.log("telegram failed", r.status, await r.text());
-    return r.ok;
-  } catch (e) { console.log("telegram error", String(e)); return false; }
+  const chatIds = (Deno.env.get("TELEGRAM_CHAT_ID") || "")
+    .split(",").map((x) => x.trim()).filter(Boolean);
+  if (!token || !chatIds.length) return false;
+  let anyOk = false;
+  for (const chatId of chatIds) {
+    try {
+      const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, text: `${title}\n${body}` }),
+      });
+      if (!r.ok) console.log("telegram failed", chatId, r.status, await r.text());
+      anyOk = anyOk || r.ok;
+    } catch (e) { console.log("telegram error", chatId, String(e)); }
+  }
+  return anyOk;
 }
 
 async function broadcast(title: string, body: string, tag: string, telegramAllowed = true) {
