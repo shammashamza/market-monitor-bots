@@ -1257,7 +1257,7 @@ async function openJournal(){
   return `<div style="border:2px solid ${col};background:${bg};border-radius:12px;padding:12px;margin:8px 0">
    <div class="kv" style="border:none;padding:0"><span><b>${icon} ${(t.market||"").toUpperCase()} ${t.dir||""}</b> · ${(STRATEGIES[t.strategy]||{}).name||t.strategy||""} · Grade ${t.grade||""}</span>
    <b style="color:${col}">${r!=null?((r>=0?"+":"")+(+r).toFixed(2)+"R"):res}</b></div>
-   <div class="muted" style="margin:4px 0">Entry ${fmt(t.entry,2)} · SL ${fmt(t.sl,2)} · TP ${fmt(t.tp,2)}${t.partialDone?" · 50% partial +1.5R":""}${t.be?" · BE set":""}</div>
+   <div class="muted" style="margin:4px 0">Entry ${fmt(t.entry,2)} · SL ${fmt(t.sl,2)} · TP1 ${fmt(t.entry+(t.dir==="LONG"?1:-1)*Math.abs(t.entry-t.sl)*(t.partialR||1.5),2)} (+${t.partialR||1.5}R) · TP ${fmt(t.tp,2)}${t.partialDone?" · 50% partial +1.5R":""}${t.be?" · BE set":""}</div>
    <div class="muted">Opened ${when(t.openedAt)} · Closed ${when(t.closedAt)} Qatar</div></div>`}).join("");
  let m=document.getElementById("journalModal");
  if(!m){m=document.createElement("div");m.id="journalModal";
