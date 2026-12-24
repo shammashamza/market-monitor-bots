@@ -98,6 +98,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 <section class="card" style="display:none"><h2>Trade status &amp; results</h2>
 <div class="tabs" id="periodTabs"></div>
 <div id="results">Loading…</div></section>
+<section class="card" id="wlbeCard"><h2>📊 W / L / BE by strategy</h2><div id="wlbeBody">Loading…</div></section>
 <section class="card" id="botActivity"><h2>🤖 Your control room · Watch every trade, live</h2><div style="background:#04150c;border-radius:16px;padding:12px;margin:8px 0"><h3 style="color:#7CFC90;margin:4px">📡 RADAR <span style="color:#22c55e">● LIVE</span></h3><canvas id="mmRadar" width="1280" height="1040" style="width:100%"></canvas><div id="mmRadarCap" style="color:#a7f3d0;text-align:center">Gold · US100 · S&P 500</div></div><div id="botActivityBody" style="display:none">Loading bot activity…</div></section>
 
 <div style="display:none"><h2>Pick your bot</h2><div class="grid" id="bots"></div></div>
@@ -764,6 +765,16 @@ function updateTrades(){
   if(changed)saveTrades(trades);
 }
 
+
+function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)return;const trades=getTrades();
+ const names={smc:"🧠 SMC Sweep + FVG",trend:"📈 Trend A/A+",bos:"⚡ SMSFX BOS 1m"};
+ el.innerHTML=["smc","trend","bos"].map(id=>{const t=trades.filter(x=>(x.strategy||"trend")===id);
+  const w=t.filter(x=>x.status==="win").length,l=t.filter(x=>x.status==="loss").length,b=t.filter(x=>x.status==="be").length;
+  const run=t.filter(x=>x.status==="running").length,pen=t.filter(x=>x.status==="pending").length,exp=t.filter(x=>x.status==="expired").length,cl=t.filter(x=>x.status==="closed").length;
+  const nr=t.reduce((a,x)=>a+(x.resultR||0)*(x.riskMult||1),0);
+  return `<div style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line,#333);flex-wrap:wrap"><b>${names[id]}</b><span>✅ ${w}W · ❌ ${l}L · 🟡 ${b}BE · <b style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</b><br><small class="muted">Running ${run} · Pending ${pen} · Expired ${exp}${cl?" · Closed* "+cl:""}</small></span></div>`;}).join("")
+  +'<p class="muted" style="margin:8px 0 0">Server trades — same for all subscribers. *Closed = finished without W/L/BE result.</p>';}
+setInterval(renderWlbe,60000);setTimeout(renderWlbe,3000);
 async function phoneNotify(title,body){if(localStorage.getItem("mmb-notify")==="off")return;try{playAlertSound();
  if(!window.Notification||Notification.permission!=="granted")return;
  if(navigator.serviceWorker){const r=await navigator.serviceWorker.getRegistration();if(r&&r.showNotification){await r.showNotification(title,{body,icon:"icon.png",badge:"icon.png",vibrate:[250,100,250,100,500],silent:false,renotify:true,tag:"mmb-alert"});return;}}
