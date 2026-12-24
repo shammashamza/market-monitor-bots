@@ -227,18 +227,20 @@ const STRATEGIES={
    tfs:["15m"],weights:{"15m":1},atrTf:"15m",zoneTf:"15m",slMult:1,tpMult:3,chartIv:"15",aScore:60,needAlign:1},
  bos:{name:"⚡ SMSFX BOS 1m",desc:"Gold, US100 & S&P 500 · 1m BOS full-candle zone · price leaves zone, then limit entry on retrace to zone edge · SL 30 pips ($3.00), 40 pips if zone wider than 30 pips · TP 60 pips (1:2) · close 40% at +40 pips, 70% at +60 pips, rest TP 60 · breakeven at +55 pips · 1st zone tap Grade A+ · 2nd tap Grade A · after 2 taps zone ignored, no alert · no entries in consolidation · bias aligned · max 5 paper trades/day · live 1m feed in app",
    tfs:["3m","5m","15m","1h","4h"],weights:{"3m":0.15,"5m":0.2,"15m":0.25,"1h":0.2,"4h":0.2},atrTf:"1m",zoneTf:"1m",slMult:30,tpMult:60,chartIv:"1",aScore:60,needAlign:3},
+ topg:{name:"🎯 TopG TJL/QML A+ (Gold)",desc:"Gold only · H1 structure · 2-candle retracement CH/CL · TJL 2 / QML A+ zone tap + confirmation candle · session 11:00–00:00 Qatar · no Dual CHoCH · SL beyond zone · 50% partial at +1R, breakeven +1R, TP 1:2 · max 2 trades/day · PAPER-TEST: backtest GC=F H1 2y 31 trades, 61% win, +3.95R, in-sample tuned, not proven · US100 backtest negative, Gold only",
+   tfs:["1h"],weights:{"1h":1},atrTf:"1h",zoneTf:"1h",slMult:1,tpMult:2,chartIv:"60",aScore:60,needAlign:1},
  magic:{name:"🪄 Magic Lines (Gold)",desc:"Gold only · 1h swing high/low lines · buy lower lines, sell upper lines · 15m signal candle entry · TP opposite lines · backtest 60d max2/day: 29.9% wins, +30.2R · signal updates every 15 min",
    tfs:["15m"],weights:{"15m":1},atrTf:"15m",zoneTf:"15m",slMult:1,tpMult:3,chartIv:"15",aScore:60,needAlign:1},
  runner:{name:"🏃 Trend Runner 3R",desc:"1h/4h trend runner · pullback entry at EMA zone · SL 1.5×ATR(1h) · TP 4.5×ATR = 3R · breakeven at 1R · max 2 trades/day · no entry before red-folder news",
    tfs:["15m","1h","4h"],weights:{"15m":0.15,"1h":0.35,"4h":0.4},atrTf:"1h",zoneTf:"1h",slMult:1.5,tpMult:4.5,chartIv:"60",aScore:65,needAlign:3}};
-let SMC=null;let MAGIC=null;let STRUCT=null;
-let ACTIVE_STRATEGIES=["smc","trend"];let STRAT_ON={smc:true,trend:true,bos:true};
-async function loadStratSettings(){try{const rows=await sbFetch("/rest/v1/app_settings?select=*&id=eq.1");if(rows&&rows[0]){STRAT_ON={smc:rows[0].smc!==false,trend:rows[0].trend!==false,bos:rows[0].bos!==false};ACTIVE_STRATEGIES=["smc","trend"].filter(id=>STRAT_ON[id]);if(!STRAT_ON[strategy]&&ACTIVE_STRATEGIES.length)strategy=ACTIVE_STRATEGIES[0];renderStratToggles();}}catch(e){}}
+let SMC=null;let MAGIC=null;let STRUCT=null;let TOPG=null;
+let ACTIVE_STRATEGIES=["smc","trend","topg"];let STRAT_ON={smc:true,trend:true,bos:true,topg:true};
+async function loadStratSettings(){try{const rows=await sbFetch("/rest/v1/app_settings?select=*&id=eq.1");if(rows&&rows[0]){STRAT_ON={smc:rows[0].smc!==false,trend:rows[0].trend!==false,bos:rows[0].bos!==false,topg:rows[0].topg!==false};ACTIVE_STRATEGIES=["smc","trend","topg"].filter(id=>STRAT_ON[id]);if(!STRAT_ON[strategy]&&ACTIVE_STRATEGIES.length)strategy=ACTIVE_STRATEGIES[0];renderStratToggles();}}catch(e){}}
 async function adminToggleStrat(id){if(!PROFILE||!PROFILE.is_admin)return;const next=!STRAT_ON[id];if(!confirm((next?"Enable ":"Disable ")+id.toUpperCase()+" for ALL subscribers?"))return;
  try{await sbFetch("/rest/v1/app_settings?id=eq.1",{method:"PATCH",body:JSON.stringify({[id]:next})});await loadStratSettings();alert(id.toUpperCase()+(next?" enabled ✅":" disabled ⛔")+" for all subscribers");}catch(e){alert(e.message);}}
 function renderStratToggles(){const el=document.getElementById("stratToggles");if(!el)return;
- const names={smc:"🧠 SMC",trend:"📈 Trend A/A+",bos:"⚡ SMSFX BOS 1m"};
- el.innerHTML="<h3 style=\"margin:0 0 8px\">🎛️ Strategies (all subscribers)</h3>"+["smc","trend"].map(id=>
+ const names={smc:"🧠 SMC",trend:"📈 Trend A/A+",bos:"⚡ SMSFX BOS 1m",topg:"🎯 TopG TJL/QML A+ (Gold)"};
+ el.innerHTML="<h3 style=\"margin:0 0 8px\">🎛️ Strategies (all subscribers)</h3>"+["smc","trend","topg"].map(id=>
  `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line,#333)"><b>${names[id]}</b><button onclick="adminToggleStrat('${id}')" style="background:${STRAT_ON[id]?"#14532d":"#7f1d1d"};color:#fff;border-radius:999px;padding:6px 16px">${STRAT_ON[id]?"✅ Enabled":"⛔ Disabled"}</button></div>`).join("")
  +'<p class="muted" style="font-size:12px">Disabled = no new setups/trades/alerts for any active subscriber. Running trades finish at TP/SL.</p>';}
 setInterval(loadStratSettings,60000);setTimeout(loadStratSettings,4000);
@@ -467,6 +469,47 @@ function planInner(m,stratId){
       tf:{iv:m.id==="gold"?"60":"15",label:st.name+(sig?" · sweep "+fmt(sig.sweep_level,0)+(sig.fvg_bottom?" · FVG "+fmt(sig.fvg_bottom,0)+"–"+fmt(sig.fvg_top,0)+" · entry at midpoint":""):" · waiting for sweep+BOS+FVG")+" · chart "+(m.id==="gold"?"1h":"15m")},
       atr:r15.atr,score:grade==="A"?(dir==="SHORT"?-70:70):0,reads:[r15],strategy:stratId,rr:3,slMult:1,tpMult:3,atrTf:"15m",totalTf:1,beR:1.5,partialR:1.5};
   }
+  if(stratId==="topg"){
+    const r1h=m.reads.find(r=>r.label==="1h");
+    const atr=r1h?r1h.atr:0;
+    if(m.id!=="gold"){
+      // TopG is Gold only (US100 backtest negative): never trade/alert elsewhere.
+      return {dir:"LONG",aligned:0,grade:"C",entry:m.price,sl:m.price-atr,tp:m.price+2*atr,
+        size:atr?1/atr:0,riskDist:atr,tpDist:2*atr,
+        tf:{iv:"60",label:st.name+" · Gold only — no paper trade or pop-up on "+m.name+" · chart 1h"},
+        atr,score:0,reads:r1h?[r1h]:[],strategy:stratId,rr:2,slMult:1,tpMult:2,atrTf:"1h",totalTf:1,beR:1,partialR:1,maxDay:2,zoneTime:null};
+    }
+    const tg=(typeof TOPG!=="undefined")?TOPG:null;
+    const sig=tg?tg.signal:null, setup=tg?tg.setup:null;
+    // GC=F futures levels -> app spot scale via live price minus last GC close.
+    const off=(tg&&tg.last_close)?m.price-tg.last_close:0;
+    const stale=!tg||(Date.now()/1000-(tg.updated||0))>5400;
+    const dir=sig?sig.dir:setup?setup.dir:(tg&&tg.trend==="BEARISH"?"SHORT":"LONG");
+    let entry,sl,tp,grade,stateTxt;
+    if(sig){
+      entry=sig.entry+off;sl=sig.sl+off;tp=sig.tp+off;
+      const fresh=Date.now()/1000<(sig.expires||sig.time+2*3600);
+      const valid=fresh&&Math.abs(entry-sl)>0&&(dir==="LONG"?(m.price>sl&&m.price<tp):(m.price<sl&&m.price>tp));
+      grade=(!stale&&valid)?"A":"B";
+      stateTxt=sig.kind+" "+sig.zone+" confirmation"+(stale?" · topg.json stale, no trade":valid?" · entry signal fresh":" · signal expired/invalid, no trade");
+    }else if(setup){
+      const zt=setup.zone_top+off,zb=setup.zone_bottom+off;
+      entry=dir==="LONG"?zt:zb;
+      sl=dir==="LONG"?zb-0.1*atr:zt+0.1*atr;
+      tp=entry+(dir==="LONG"?1:-1)*2*Math.abs(entry-sl);
+      grade=setup.tapped?"B":"C";
+      stateTxt=setup.kind+" "+setup.zone_name+" zone "+fmt(zb,m.dec)+"–"+fmt(zt,m.dec)+(setup.tapped?" · tapped, waiting confirmation candle":" · waiting zone tap")+(stale?" · topg.json stale":"");
+    }else{
+      entry=m.price;sl=dir==="SHORT"?m.price+atr:m.price-atr;tp=dir==="SHORT"?m.price-2*atr:m.price+2*atr;
+      grade="C";stateTxt=stale?"topg.json stale/loading — no trade":"waiting TJL/QML A+ setup";
+    }
+    const riskDist=Math.abs(entry-sl);
+    const score=grade==="A"?(dir==="SHORT"?-70:70):setup?(dir==="SHORT"?-30:30):0;
+    return {dir,aligned:grade==="A"?1:0,grade,entry,sl,tp,size:riskDist?1/riskDist:0,riskDist,tpDist:Math.abs(tp-entry),
+      tf:{iv:"60",label:st.name+" · "+stateTxt+(tg?" · trend "+tg.trend+(tg.lsm?" · LSM "+fmt(tg.lsm+off,m.dec):"")+(tg.lrm?" · LRM "+fmt(tg.lrm+off,m.dec):""):"")+" · chart 1h"},
+      atr,score,reads:r1h?[r1h]:[],strategy:stratId,rr:2,slMult:1,tpMult:2,atrTf:"1h",totalTf:1,beR:1,partialR:1,maxDay:2,
+      zoneTime:sig?sig.time:setup?setup.setup_time:null};
+  }
   if(stratId==="bos"){
     const r1=m.reads.find(r=>r.label==="1m");
     const biasReads=m.reads.filter(r=>["3m","5m","15m","1h","4h"].includes(r.label));
@@ -584,13 +627,13 @@ function renderSignal(m){
   const cls=pl.dir==="LONG"?"buy":"sell";
   document.getElementById("signal").innerHTML=`
    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${ACTIVE_STRATEGIES.map(id=>`<button onclick="setStrategy('${id}')" style="flex:1 1 30%;padding:8px 2px;font-size:13px;border-radius:8px;border:1px solid var(--border,#333);cursor:pointer;font-weight:${id===strategy?"800":"400"};background:${id===strategy?"var(--gold,#d4a017)":"transparent"};color:${id===strategy?"#111":"inherit"}">${STRATEGIES[id].name}</button>`).join("")}</div>
-   <div class="muted" style="margin-bottom:8px">${STRATEGIES[strategy].desc}${(strategy==="scalp1"||strategy==="scalp3")&&m.id!=="gold"?"<br>⚠️ Scalp strategies are gold-only — no paper trade or pop-up on "+m.name+".":strategy==="indexvwap"&&m.id==="gold"?"<br>⚠️ Index EMA+VWAP is S&P 500/Nasdaq only — no paper trade or pop-up on Gold.":strategy==="magic"&&m.id!=="gold"?"<br>⚠️ Magic Lines is Gold only — no paper trade or pop-up on "+m.name+".":""}</div>
+   <div class="muted" style="margin-bottom:8px">${STRATEGIES[strategy].desc}${(strategy==="scalp1"||strategy==="scalp3")&&m.id!=="gold"?"<br>⚠️ Scalp strategies are gold-only — no paper trade or pop-up on "+m.name+".":strategy==="indexvwap"&&m.id==="gold"?"<br>⚠️ Index EMA+VWAP is S&P 500/Nasdaq only — no paper trade or pop-up on Gold.":strategy==="magic"&&m.id!=="gold"?"<br>⚠️ Magic Lines is Gold only — no paper trade or pop-up on "+m.name+".":strategy==="topg"&&m.id!=="gold"?"<br>⚠️ TopG is Gold only — no paper trade or pop-up on "+m.name+".":""}</div>
    <div class="sig ${live?cls:"watch"}">${live?(pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT")+" · Grade "+pl.grade:"⚪ WAIT · Grade "+pl.grade+" — no trade (A/A+ only)"}</div>
    <div class="muted">Market bias: <b style="color:${pl.marketBias&&pl.marketBias.dir==="LONG"?"var(--green)":pl.marketBias&&pl.marketBias.dir==="SHORT"?"var(--red)":"var(--muted)"}">${pl.marketBias?pl.marketBias.dir+" ("+(pl.marketBias.score>0?"+":"")+pl.marketBias.score+")":"—"}</b>${pl.biasAgainst?" · ⚠️ <b style=\"color:var(--gold)\">against bias — reduce risk to half (0.5%)</b>":""}</div>
    <div class="muted">${m.name} · ${STRATEGIES[strategy].name} confidence ${pl.score>0?"+":""}${pl.score}/100 · ${pl.aligned}/${pl.totalTf} timeframes aligned</div>
    <div>${pl.reads.map(r=>`<span class="chip" style="color:${r.score>0?"var(--green)":r.score<0?"var(--red)":"var(--muted)"}">${r.label} ${r.score>0?"▲ LONG":r.score<0?"▼ SHORT":"—"} ${r.score>0?"+":""}${r.score}</span>`).join("")}</div>
    <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px;margin:12px 0">
-     <div class="card" style="padding:12px"><div class="muted">🎯 Entry ${live?(strategy==="bos"?"(zone retrace)":"(pullback)"):"(watch zone)"}</div><div style="font-size:20px;font-weight:800">${fmt(pl.entry,m.dec)}</div></div>
+     <div class="card" style="padding:12px"><div class="muted">🎯 Entry ${live?(strategy==="bos"?"(zone retrace)":strategy==="topg"?"(confirmation)":"(pullback)"):"(watch zone)"}</div><div style="font-size:20px;font-weight:800">${fmt(pl.entry,m.dec)}</div></div>
      <div class="card" style="padding:12px"><div class="muted">Reward : risk</div><div style="font-size:20px;font-weight:800">${pl.rr.toFixed(2)} : 1</div></div>
      <div class="card" style="padding:12px"><div class="muted">🛑 Stop-loss (${pl.slLabel||pl.slMult+"×ATR "+pl.atrTf})</div><div style="font-size:20px;font-weight:800;color:var(--red)">${fmt(pl.sl,m.dec)}</div><div class="muted">${fmt(pl.riskDist,m.dec)} pts</div></div>
      <div class="card" style="padding:12px"><div class="muted">✅ Take-profit (${pl.tpLabel||pl.tpMult+"×ATR "+pl.atrTf})</div><div style="font-size:20px;font-weight:800;color:var(--green)">${fmt(pl.tp,m.dec)}</div><div class="muted">${fmt(pl.tpDist,m.dec)} pts</div></div>
@@ -736,10 +779,11 @@ function updateTrades(){
     if((stratId==="scalp1"||stratId==="scalp3")&&m.id!=="gold")continue;
     if(stratId==="indexvwap"&&m.id==="gold")continue;
     if(stratId==="magic"&&m.id!=="gold")continue;
+    if(stratId==="topg"&&m.id!=="gold")continue;
     let open=trades.find(t=>t.market===m.id&&(t.strategy||"trend")===stratId&&(t.status==="pending"||t.status==="running"));
     // Stale pending entries expire instead of blocking new setups or activating late at an old price:
     // SMC+FVG limit entries stay valid 6h for the FVG retrace; Trend pullback entries expire after 4h (same as the MT5 EA).
-    if(open&&open.status==="pending"&&Date.now()-(open.openedAt||0)>(stratId==="smc"?6*3600e3:stratId==="bos"?60*60e3:4*3600e3)){
+    if(open&&open.status==="pending"&&Date.now()-(open.openedAt||0)>(stratId==="smc"?6*3600e3:stratId==="topg"?2*3600e3:stratId==="bos"?60*60e3:4*3600e3)){
       open.status="expired";open.expiredAt=Date.now();changed=true;open=null;}
     // Both active strategies open paper trades automatically (A/A+ pop-up still shows only for the selected one);
     // legacy strategies never open new trades, they only finish.
@@ -768,7 +812,7 @@ function updateTrades(){
       const r=tradeR(open,price);
       if(open.partialR&&r>=open.partialR&&!open.partialTaken){open.partialTaken=true;changed=true;
         showPopup("💰 50% PARTIAL +"+open.partialR+"R",d,open,
-          "Price reached +"+open.partialR+"R. Book 50% partial and move SL to entry "+fmt(open.entry,d.dec)+" (breakeven) — remaining 50% runs to TP 3R risk-free.");}
+          "Price reached +"+open.partialR+"R. Book 50% partial and move SL to entry "+fmt(open.entry,d.dec)+" (breakeven) — remaining 50% runs to TP "+(open.rr||3)+"R risk-free.");}
       if(open.partials){open.partialsTaken=open.partialsTaken||[];
         open.partials.forEach((p,idx)=>{if(r>=p.r&&!open.partialsTaken.includes(idx)){
           open.partialsTaken.push(idx);changed=true;
@@ -793,7 +837,7 @@ function updateTrades(){
           if(open.resultR>0)open.status="win";
         }else{
           open.resultR=open.partialTaken
-            ?(open.status==="win"?0.5*open.partialR+0.5*(open.rr||3):0.5*open.partialR-0.5)
+            ?(open.status==="win"?0.5*open.partialR+0.5*(open.rr||3):open.status==="be"?0.5*open.partialR:0.5*open.partialR-0.5)
             :(open.status==="win"?(open.rr||1.67):open.status==="be"?0:-1);
           if(open.partialTaken&&open.resultR>0)open.status="win";
         }
@@ -814,9 +858,9 @@ async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)
    t._r=(t.resultR!=null?t.resultR:(t.r!=null?t.r:0));return t;});
   window.__allServerTrades=trades;
   trades=trades.filter(t=>["running","pending"].includes(t.status)||isToday(t.closedAt||t.updatedAt||t.openedAt));}catch(e){el.innerHTML="Login to see server stats";return;}
- const names={smc:["🧠","SMC","Sweep + FVG"],trend:["📈","Trend","A/A+"],bos:["⚡","BOS","SMSFX 1m"]};
+ const names={smc:["🧠","SMC","Sweep + FVG"],trend:["📈","Trend","A/A+"],bos:["⚡","BOS","SMSFX 1m"],topg:["🎯","TopG","TJL/QML A+ Gold"]};
  el.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">'
- +["smc","trend"].map(id=>{const t=trades.filter(x=>(x.strategy||"trend")===id);
+ +["smc","trend","topg"].map(id=>{const t=trades.filter(x=>(x.strategy||"trend")===id);
   const w=t.filter(x=>x._w).length,l=t.filter(x=>x._l).length,b=t.filter(x=>x._b).length;
   const run=t.filter(x=>x.status==="running"||x.status==="open").length,pen=t.filter(x=>x.status==="pending").length,exp=t.filter(x=>x.status==="expired").length,cl=t.filter(x=>x.status==="closed"&&!x._w&&!x._l&&!x._b).length;
   const nr=t.reduce((a,x)=>a+(x._r||0)*(x.riskMult||1),0);
@@ -936,7 +980,7 @@ function dedupeTrades(list){
   for(const t of list){
     const isOpen=t.status==="pending"||t.status==="running";
     // One open trade per market+strategy+direction by design: local and
-    // server copies of the same SMC/Trend/BOS setup collapse to one card
+    // server copies of the same SMC/Trend/TopG setup collapse to one card
     // even when their entry prices differ slightly between devices.
     const key=isOpen
       ? "open|"+t.market+"|"+(t.strategy||"trend")+"|"+t.dir
@@ -1082,7 +1126,7 @@ function renderResults(){
 function checkAPlus(){
   if(newsBlock()||!isOpenAt(new Date()))return;
   let popupShown=false;
-  // Telegram/push setup alerts for ALL active strategies (SMC, Trend, BOS),
+  // Telegram/push setup alerts for ALL active strategies (SMC, Trend, TopG),
   // not only the selected one. In-app pop-up stays for selected strategy.
   for(const stratId of ACTIVE_STRATEGIES){
    for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;
@@ -1179,7 +1223,7 @@ function render(){
   paper={balance:100+closedNet,note:"Starting balance $100 · 1% risk = $1/trade · balance moves with closed paper trades"};
   document.getElementById("paper").innerHTML=
     `<div class="kv"><span>Paper balance</span><b>$${fmt(paper.balance)}</b></div><p class="muted">${paper.note}</p>`;
-  document.getElementById("updated").textContent="Updated "+new Date().toLocaleTimeString()+" · refreshes every 60 seconds · BOS 1m live feed";
+  document.getElementById("updated").textContent="Updated "+new Date().toLocaleTimeString()+" · refreshes every 60 seconds · live feed";
 }
 
 function drawStructure(){
@@ -1276,7 +1320,7 @@ async function openJournal(){
   return `<div style="border:1px solid ${col};background:${bg};border-radius:18px;padding:16px;margin:10px 0;box-shadow:0 8px 24px rgba(0,0,0,.25);font-family:-apple-system,BlinkMacSystemFont,sans-serif">
    <div class="kv" style="border:none;padding:0"><span><b>${icon} ${(t.market||"").toUpperCase()} ${t.dir||""}</b> · ${(STRATEGIES[t.strategy]||{}).name||t.strategy||""} · Grade ${t.grade||""}</span>
    <b style="color:${col}">${r!=null?((r>=0?"+":"")+(+r).toFixed(2)+"R"):res}</b></div>
-   <div class="muted" style="margin:4px 0">Entry ${fmt(t.entry,2)} · SL ${fmt(t.sl,2)} · TP1 ${fmt(t.entry+(t.dir==="LONG"?1:-1)*Math.abs(t.entry-t.sl)*(t.partialR||1.5),2)} (+${t.partialR||1.5}R) · TP ${fmt(t.tp,2)}${t.partialDone?" · 50% partial +1.5R":""}${t.be?" · BE set":""}</div>
+   <div class="muted" style="margin:4px 0">Entry ${fmt(t.entry,2)} · SL ${fmt(t.sl,2)} · TP1 ${fmt(t.entry+(t.dir==="LONG"?1:-1)*Math.abs(t.entry-t.sl)*(t.partialR||1.5),2)} (+${t.partialR||1.5}R) · TP ${fmt(t.tp,2)}${t.partialDone?" · 50% partial +"+(t.partialR||1.5)+"R":""}${t.be?" · BE set":""}</div>
    <div class="muted">${r!=null?((pipsOf(t)>=0?"+":"")+pipsOf(t).toFixed(0)+" pips · "):""}Opened ${when(t.openedAt)} · Closed ${when(t.closedAt)} Qatar</div></div>`}).join("");
 
  const calMonth=window.__calMonth||sel!=="all"? (window.__calMonth||sel.slice(0,7)) : new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"}).slice(0,7);
@@ -1318,6 +1362,7 @@ async function refresh(){
     if(f.lastClose&&DATA[k]){f.offset=clamp(DATA[k].price-f.lastClose,-f.clamp,f.clamp);f.offsetSet=true;
       if(f.state&&f.lock.zoneTime!==f.state.zoneTime)f.lock=bosLockFor(k,f.state);}}
   try{SMC=await (await fetch("smc.json?t="+Date.now())).json();}catch(e){}
+  try{TOPG=await (await fetch("topg.json?t="+Date.now())).json();}catch(e){}
   try{MAGIC=await (await fetch("magic.json?t="+Date.now())).json();}catch(e){}
   try{STRUCT=await (await fetch("structure.json?t="+Date.now())).json();}catch(e){}
   render();updateTrades();checkAPlus();renderResults();updateOpenTrades();
