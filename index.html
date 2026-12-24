@@ -785,6 +785,7 @@ async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)
  let trades=[];try{const rows=await sbFetch("/rest/v1/server_trades?select=data&order=updated_at.desc&limit=1000");trades=rows.map(r=>r.data).filter(Boolean);
   const todayQ=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"});
   const isToday=ts=>ts&&new Date(ts).toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"})===todayQ;
+  window.__allServerTrades=trades;
   trades=trades.filter(t=>["running","pending"].includes(t.status)||isToday(t.closedAt||t.updatedAt||t.openedAt));}catch(e){el.innerHTML="Login to see server stats";return;}
  const names={smc:["🧠","SMC","Sweep + FVG"],trend:["📈","Trend","A/A+"],bos:["⚡","BOS","SMSFX 1m"]};
  el.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">'
@@ -798,6 +799,18 @@ async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)
    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">${cell(w,"WINS","var(--green)")}${cell(l,"LOSSES","var(--red)")}${cell(b,"BE","#eab308")}</div>
    <div style="text-align:center;margin-top:10px;padding-top:8px;border-top:1px solid var(--line,#333)"><b style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</b> <small class="muted">total</small></div>
    <div class="muted" style="text-align:center;font-size:11px;margin-top:6px">▶ ${run} running · ⏳ ${pen} pending · ⌛ ${exp} expired${cl?" · "+cl+" closed*":""}</div></div>`;}).join("")
+
+ +(()=>{const all=window.__allServerTrades||[];const qd=ts=>new Date(ts).toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"});
+  const nowQ=qd(Date.now());const closed=all.filter(t=>["win","loss","be"].includes(t.status)&&(t.closedAt||t.openedAt));
+  const sum=f=>closed.filter(f).reduce((a,x)=>a+(x.resultR||0)*(x.riskMult||1),0);
+  const daily=sum(t=>qd(t.closedAt||t.openedAt)===nowQ);
+  const weekly=sum(t=>Date.now()-(t.closedAt||t.openedAt)<7*864e5);
+  const monthly=sum(t=>qd(t.closedAt||t.openedAt).slice(0,7)===nowQ.slice(0,7));
+  const row=(lab,v)=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line,#333)"><span class="muted">${lab}</span><b style="color:${v>=0?"var(--green)":"var(--red)"}">${v>=0?"+":""}${v.toFixed(2)}R</b></div>`;
+  return `<div style="background:rgba(255,255,255,.04);border:1px solid var(--line,#333);border-radius:14px;padding:12px">
+   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>💰 Total R</b><small class="muted">All strategies</small></div>
+   ${row("Daily",daily)}${row("Weekly",weekly)}${row("Monthly",monthly)}
+   <div class="muted" style="text-align:center;font-size:11px;margin-top:8px">Qatar time · closed trades</div></div>`;})()
  +'</div><p class="muted" style="margin:8px 0 0;font-size:12px">Server trades — same for all subscribers. *Closed = finished without W/L/BE result.</p>';}
 setInterval(renderWlbe,60000);setTimeout(renderWlbe,3000);
 async function phoneNotify(title,body){if(localStorage.getItem("mmb-notify")==="off")return;try{playAlertSound();
