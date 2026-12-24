@@ -1264,7 +1264,7 @@ async function openJournal(){
   m.style.cssText="position:fixed;inset:0;background:var(--bg,#0b120e);z-index:9999;overflow:auto;padding:14px;box-sizing:border-box;width:100%";
   m.onclick=e=>{if(e.target===m)m.style.display="none"};document.body.appendChild(m);}
  m.innerHTML=`<div style="background:var(--bg,#0b120e);color:var(--text,#fff);max-width:900px;width:100%;margin:0 auto;border-radius:16px;padding:18px">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:18px">📓 Trade Journal</b>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px"><b style="font-size:18px">📓 Trade Journal</b>
   <span><select onchange="window.__journalDate=this.value;openJournal()" style="padding:6px;border-radius:8px">
    <option value="all" ${sel==="all"?"selected":""}>All dates</option>
    ${dates.map(d=>`<option value="${d}" ${sel===d?"selected":""}>${d}</option>`).join("")}</select>
