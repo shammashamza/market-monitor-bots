@@ -274,10 +274,10 @@ Deno.serve(async(req)=>{
    const grade=(Math.abs(score)>=75&&aligned>=3)?"A+":(Math.abs(score)>=65&&aligned>=3)?"A":"B";
    const atr=reads.find((r:any)=>r.label==="1h")?.atr||0;
    if(grade!=="B"&&atr){
-    const entry=price,sl=dir==="SHORT"?entry+1.5*atr:entry-1.5*atr,tp=dir==="SHORT"?entry-2.5*atr:entry+2.5*atr;
+    const entry=price,sl=dir==="SHORT"?entry+1.5*atr:entry-1.5*atr,tp=dir==="SHORT"?entry-3*atr:entry+3*atr;
     const risk=Math.abs(entry-sl);
     plans.push(withBias({strategy:"trend",name:"📈 Trend A/A+",dir,grade,entry,sl,tp,
-     size:risk?1/risk:0,rr:2.5/1.5,beR:1,aligned,totalTf:3,score,zoneTime:null,tap:null},reads));
+     size:risk?1/risk:0,rr:2,beR:1,aligned,totalTf:3,score,zoneTime:null,tap:null},reads));
    }
   }
 
