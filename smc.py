@@ -122,8 +122,19 @@ for mid, (sym, iv, rg, valid_h) in MARKETS.items():
         signals[mid] = None
         print(mid, "ERR", e)
 
+# TopG (Gold only, paper-test) rides along in smc.json: the existing
+# smc.yml workflow refreshes this file every 15 min, so TopG state stays
+# fresh without a new workflow. topg.py sits beside this file in the repo.
+# Never let a TopG failure break the SMC output.
+try:
+    import topg
+    topg_state = topg.build(topg.fetch("GC=F", "60m", "3mo"))
+except Exception as e:
+    topg_state = None
+    print("topg ERR", e)
+
 out = {"updated": int(datetime.now(timezone.utc).timestamp()),
-       "signals": signals, "prices": prices,
+       "signals": signals, "prices": prices, "topg": topg_state,
        # backward compat for older app versions
        "price": prices.get("us100"), "signal": signals.get("us100")}
 open("smc.json", "w").write(json.dumps(out))

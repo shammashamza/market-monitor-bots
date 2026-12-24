@@ -1,5 +1,5 @@
 
-// Server scanner phase 2: creates A/A+ paper setups (BOS/SMC/Trend) every
+// Server scanner phase 2: creates A/A+ paper setups (BOS/SMC/Trend/TopG) every
 // minute on Supabase so Telegram/push alerts fire with the app closed.
 // BOS entry = exact box edge (LONG zone top, SHORT zone bottom).
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -199,10 +199,11 @@ Deno.serve(async(req)=>{
 
  const {data:rows}=await db.from("server_trades").select("*");
  const {data:cfg}=await db.from("app_settings").select("*").eq("id",1).maybeSingle();
- const STRAT_ON:any={smc:cfg?.smc!==false,trend:cfg?.trend!==false,bos:cfg?.bos!==false};
+ const STRAT_ON:any={smc:cfg?.smc!==false,trend:cfg?.trend!==false,bos:cfg?.bos!==false,topg:cfg?.topg!==false};
  const trades=(rows??[]).map((r:any)=>r.data).filter(Boolean);
  const dayStart=new Date();dayStart.setHours(0,0,0,0);
  const bosToday=trades.filter((t:any)=>t.strategy==="bos"&&(t.openedAt||0)>=dayStart.getTime()).length;
+ const topgToday=trades.filter((t:any)=>t.strategy==="topg"&&(t.openedAt||0)>=dayStart.getTime()).length;
  let smc:any=null;
  try{smc=await (await fetch("https://shammashamza.github.io/market-monitor-bots/smc.json?t="+Date.now())).json();}catch{}
  const created:string[]=[];const summary:any={};
@@ -249,6 +250,20 @@ Deno.serve(async(req)=>{
     entry:s.entry,sl:s.sl,tp:s.tp,size:risk?1/risk:0,rr:3,beR:1.5,partialR:1.5,aligned:1,totalTf:1,
     score:s.dir==="SHORT"?-70:70,zoneTime:null,tap:null},reads));
   }
+  // TopG refined (Gold only, paper-test) from smc.json topg field
+  // (embedded by smc.py, refreshed by smc.yml). Fresh entry signal only.
+  const tg=smc?.topg;
+  if(m.id==="gold"&&tg?.signal){
+   const sig=tg.signal;
+   const fresh=Date.now()/1000<(sig.expires||sig.time+2*3600);
+   const off=tg.last_close?price-tg.last_close:0; // GC=F levels -> server price scale
+   const entry=sig.entry+off,sl=sig.sl+off,tp=sig.tp+off;
+   const risk=Math.abs(entry-sl);
+   const valid=risk&&(sig.dir==="LONG"?(price>sl&&price<tp):(price<sl&&price>tp));
+   if(fresh&&valid)plans.push(withBias({strategy:"topg",name:"🎯 TopG TJL/QML A+ (Gold)",dir:sig.dir,grade:"A",
+    entry,sl,tp,size:risk?1/risk:0,rr:2,beR:1,partialR:1,aligned:1,totalTf:1,
+    score:sig.dir==="SHORT"?-70:70,zoneTime:sig.time,tap:null,maxDay:2},reads));
+  }
   // Trend 15m/1h/4h, entry at live price, ATR(1h) SL/TP
   {
    const tr=reads.filter((r:any)=>["15m","1h","4h"].includes(r.label));
@@ -275,6 +290,7 @@ Deno.serve(async(req)=>{
    const open=trades.find((t:any)=>t.market===m.id&&t.strategy===pl.strategy&&(t.status==="pending"||t.status==="running"));
    if(open)continue;
    if(pl.strategy==="bos"&&bosToday+created.filter(x=>x.includes("-bos-")).length>=5)continue;
+   if(pl.strategy==="topg"&&topgToday+created.filter(x=>x.includes("-topg-")).length>=2)continue; // TopG max 2/day
    const id=m.id+"-"+pl.strategy+"-"+pl.dir+"-"+(pl.zoneTime||Math.round(pl.entry*100))+(pl.strategy==="bos"?"-tap"+(pl.tap||1):"");
    if(trades.some((t:any)=>t.id===id))continue;
    const trade={id,market:m.id,strategy:pl.strategy,rr:pl.rr,dir:pl.dir,grade:pl.grade,entry:pl.entry,

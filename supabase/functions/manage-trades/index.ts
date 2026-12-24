@@ -41,6 +41,7 @@ function manage(t: any, price: number, news: boolean): boolean {
   const long = t.dir === "LONG";
   if (t.status === "pending") {
     const maxAge = t.strategy === "smc" ? 6 * 3600e3
+      : t.strategy === "topg" ? 2 * 3600e3
       : t.strategy === "bos" ? 60 * 60e3 : 4 * 3600e3;
     const ranAway = long ? price >= t.tp : price <= t.tp;
     if (now - (t.openedAt || 0) > maxAge || ranAway) {
@@ -55,7 +56,7 @@ function manage(t: any, price: number, news: boolean): boolean {
     const risk = Math.abs(t.entry - t.sl);
     const r = risk ? (long ? price - t.entry : t.entry - price) / risk : 0;
     let changed = false;
-    if (t.partialR && r >= t.partialR && !t.partialTaken) { t.partialTaken = true; t.be = true; changed = true; }
+    if (t.partialR && r >= t.partialR && !t.partialTaken) { t.partialTaken = true; t.partialDone = true; t.be = true; changed = true; }
     if (r >= (t.beR || 1) && !t.be) { t.be = true; changed = true; }
     const tpHit = long ? price >= t.tp : price <= t.tp;
     const slHit = long ? price <= t.sl : price >= t.sl;

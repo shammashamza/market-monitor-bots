@@ -1362,7 +1362,10 @@ async function refresh(){
     if(f.lastClose&&DATA[k]){f.offset=clamp(DATA[k].price-f.lastClose,-f.clamp,f.clamp);f.offsetSet=true;
       if(f.state&&f.lock.zoneTime!==f.state.zoneTime)f.lock=bosLockFor(k,f.state);}}
   try{SMC=await (await fetch("smc.json?t="+Date.now())).json();}catch(e){}
-  try{TOPG=await (await fetch("topg.json?t="+Date.now())).json();}catch(e){}
+  // TopG state rides in smc.json (refreshed by smc.yml); topg.json is fallback.
+  try{const tgFile=await (await fetch("topg.json?t="+Date.now())).json();
+    TOPG=(SMC&&SMC.topg&&(Date.now()/1000-(SMC.topg.updated||0))<=5400)?SMC.topg:tgFile;
+  }catch(e){if(SMC&&SMC.topg)TOPG=SMC.topg;}
   try{MAGIC=await (await fetch("magic.json?t="+Date.now())).json();}catch(e){}
   try{STRUCT=await (await fetch("structure.json?t="+Date.now())).json();}catch(e){}
   render();updateTrades();checkAPlus();renderResults();updateOpenTrades();
