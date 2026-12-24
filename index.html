@@ -1254,14 +1254,14 @@ function openJournal(){
    <div class="muted">Opened ${when(t.openedAt)} · Closed ${when(t.closedAt)} Qatar</div></div>`}).join("");
  let m=document.getElementById("journalModal");
  if(!m){m=document.createElement("div");m.id="journalModal";
-  m.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px";
+  m.style.cssText="position:fixed;inset:0;background:var(--bg,#0b120e);z-index:9999;overflow:auto;padding:18px";
   m.onclick=e=>{if(e.target===m)m.style.display="none"};document.body.appendChild(m);}
- m.innerHTML=`<div style="background:var(--bg,#0b120e);color:var(--text,#fff);max-width:720px;width:100%;max-height:90vh;overflow:auto;border-radius:16px;padding:18px">
+ m.innerHTML=`<div style="background:var(--bg,#0b120e);color:var(--text,#fff);max-width:900px;width:100%;margin:0 auto;border-radius:16px;padding:18px">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:18px">📓 Trade Journal</b>
   <span><select onchange="window.__journalDate=this.value;openJournal()" style="padding:6px;border-radius:8px">
    <option value="all" ${sel==="all"?"selected":""}>All dates</option>
    ${dates.map(d=>`<option value="${d}" ${sel===d?"selected":""}>${d}</option>`).join("")}</select>
-  <button onclick="document.getElementById('journalModal').style.display='none'">✕ Close</button></span></div>
+  <button onclick="document.getElementById('journalModal').style.display='none'">← Back</button></span></div>
   <p class="muted">${w}W · ${l}L · ${b}BE · ${tot>=0?"+":""}${tot.toFixed(2)}R · ${list.length} trades · <span style="color:#22c55e">■ Win</span> <span style="color:#ef4444">■ Loss</span> <span style="color:#eab308">■ Expired/BE</span></p>
   ${rows||'<p class="muted">No trades for this date.</p>'}</div>`;
  m.style.display="flex";
