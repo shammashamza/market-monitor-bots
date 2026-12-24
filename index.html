@@ -1272,7 +1272,7 @@ async function openJournal(){
   const bg=res==="win"?"rgba(34,197,94,.12)":res==="loss"?"rgba(239,68,68,.12)":(res==="expired"||res==="be"||res==="breakeven")?"rgba(234,179,8,.12)":"transparent";
   const icon=res==="win"?"✅":res==="loss"?"🛑":res==="expired"?"⌛":(res==="be"||res==="breakeven")?"🛡️":"▶";
   const when=ts=>ts?new Date(ts).toLocaleString([],{timeZone:"Asia/Qatar",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false}):"—";
-  return `<div style="border:2px solid ${col};background:${bg};border-radius:12px;padding:12px;margin:8px 0">
+  return `<div style="border:1px solid ${col};background:${bg};border-radius:18px;padding:16px;margin:10px 0;box-shadow:0 8px 24px rgba(0,0,0,.25);font-family:-apple-system,BlinkMacSystemFont,sans-serif">
    <div class="kv" style="border:none;padding:0"><span><b>${icon} ${(t.market||"").toUpperCase()} ${t.dir||""}</b> · ${(STRATEGIES[t.strategy]||{}).name||t.strategy||""} · Grade ${t.grade||""}</span>
    <b style="color:${col}">${r!=null?((r>=0?"+":"")+(+r).toFixed(2)+"R"):res}</b></div>
    <div class="muted" style="margin:4px 0">Entry ${fmt(t.entry,2)} · SL ${fmt(t.sl,2)} · TP1 ${fmt(t.entry+(t.dir==="LONG"?1:-1)*Math.abs(t.entry-t.sl)*(t.partialR||1.5),2)} (+${t.partialR||1.5}R) · TP ${fmt(t.tp,2)}${t.partialDone?" · 50% partial +1.5R":""}${t.be?" · BE set":""}</div>
