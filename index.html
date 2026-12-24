@@ -1277,17 +1277,32 @@ async function openJournal(){
    <b style="color:${col}">${r!=null?((r>=0?"+":"")+(+r).toFixed(2)+"R"):res}</b></div>
    <div class="muted" style="margin:4px 0">Entry ${fmt(t.entry,2)} · SL ${fmt(t.sl,2)} · TP1 ${fmt(t.entry+(t.dir==="LONG"?1:-1)*Math.abs(t.entry-t.sl)*(t.partialR||1.5),2)} (+${t.partialR||1.5}R) · TP ${fmt(t.tp,2)}${t.partialDone?" · 50% partial +1.5R":""}${t.be?" · BE set":""}</div>
    <div class="muted">${r!=null?((pipsOf(t)>=0?"+":"")+pipsOf(t).toFixed(0)+" pips · "):""}Opened ${when(t.openedAt)} · Closed ${when(t.closedAt)} Qatar</div></div>`}).join("");
+
+ const calMonth=window.__calMonth||sel!=="all"? (window.__calMonth||sel.slice(0,7)) : new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"}).slice(0,7);
+ const [cy,cm]=calMonth.split("-").map(Number);
+ const first=new Date(Date.UTC(cy,cm-1,1)),dim=new Date(Date.UTC(cy,cm,0)).getUTCDate(),startDow=(first.getUTCDay()+6)%7;
+ const tradeDays={};vis.forEach(t=>{const d=qd(t.closedAt||t.openedAt);tradeDays[d]=(tradeDays[d]||0)+((t._r||0));});
+ let cells="";for(let i=0;i<startDow;i++)cells+="<span></span>";
+ for(let d=1;d<=dim;d++){const ds=calMonth+"-"+String(d).padStart(2,"0");
+  const dot=ds in tradeDays?`<span style="display:block;font-size:8px;color:${tradeDays[ds]>=0?"#22c55e":"#ef4444"}">●</span>`:"";
+  cells+=`<button onclick="window.__journalDate='${ds}';openJournal()" style="min-height:44px;border-radius:12px;${sel===ds?"background:#22c55e;color:#fff;font-weight:800":""}">${d}${dot}</button>`;}
+ const calHtml=`<div style="background:rgba(255,255,255,.05);border-radius:18px;padding:14px;margin:12px 0">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+   <button onclick="window.__calMonth='${cm===1?cy-1:cy}-${String(cm===1?12:cm-1).padStart(2,"0")}';openJournal()">‹</button>
+   <b>${first.toLocaleDateString([],{month:"long",year:"numeric",timeZone:"UTC"})}</b>
+   <button onclick="window.__calMonth='${cm===12?cy+1:cy}-${String(cm===12?1:cm+1).padStart(2,"0")}';openJournal()">›</button></div>
+  <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:12px" class="muted"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>${cells}</div>
+  <button onclick="window.__journalDate='all';openJournal()" style="margin-top:10px">All dates</button>
+  <span class="muted"> ${sel==="all"?"Showing all":sel}</span></div>`;
  let m=document.getElementById("journalModal");
  if(!m){m=document.createElement("div");m.id="journalModal";
   m.style.cssText="position:fixed;inset:0;background:var(--bg,#0b120e);z-index:9999;overflow:auto;padding:14px;box-sizing:border-box;width:100%";
   m.onclick=e=>{if(e.target===m)m.style.display="none"};document.body.appendChild(m);}
  m.innerHTML=`<div style="background:var(--bg,#0b120e);color:var(--text,#fff);max-width:900px;width:100%;margin:0 auto;border-radius:16px;padding:18px">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px"><b style="font-size:18px">📓 Trade Journal</b>
-  <span><select onchange="window.__journalDate=this.value;openJournal()" style="padding:6px;border-radius:8px">
-   <option value="all" ${sel==="all"?"selected":""}>All dates</option>
-   ${dates.map(d=>`<option value="${d}" ${sel===d?"selected":""}>${d}</option>`).join("")}</select>
+  <span>
   <button onclick="closeJournal()" style="padding:10px 18px;border-radius:999px;font-weight:700;cursor:pointer">← Back</button></span></div>
-  <p class="muted">${w}W · ${l}L · ${b}BE · ${tot>=0?"+":""}${tot.toFixed(2)}R · ${list.length} trades · ${totPips>=0?"+":""}${totPips.toFixed(0)} pips total · <span style="color:#22c55e">■ Win</span> <span style="color:#ef4444">■ Loss</span> <span style="color:#eab308">■ Expired/BE</span></p>
+  ${calHtml}<p class="muted">${w}W · ${l}L · ${b}BE · ${tot>=0?"+":""}${tot.toFixed(2)}R · ${list.length} trades · ${totPips>=0?"+":""}${totPips.toFixed(0)} pips total · <span style="color:#22c55e">■ Win</span> <span style="color:#ef4444">■ Loss</span> <span style="color:#eab308">■ Expired/BE</span></p>
   ${rows||'<p class="muted">No trades for this date.</p>'}</div>`;
  m.style.display="block";
 }
