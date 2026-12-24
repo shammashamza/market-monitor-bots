@@ -1285,8 +1285,8 @@ async function openJournal(){
  let cells="";for(let i=0;i<startDow;i++)cells+="<span></span>";
  for(let d=1;d<=dim;d++){const ds=calMonth+"-"+String(d).padStart(2,"0");
   const dot=ds in tradeDays?`<span style="display:block;font-size:8px;color:${tradeDays[ds]>=0?"#22c55e":"#ef4444"}">●</span>`:"";
-  cells+=`<button onclick="window.__journalDate='${ds}';openJournal()" style="min-height:44px;border-radius:12px;${sel===ds?"background:#22c55e;color:#fff;font-weight:800":""}">${d}${dot}</button>`;}
- const calHtml=`<div style="background:rgba(255,255,255,.05);border-radius:18px;padding:14px;margin:12px 0">
+  cells+=`<button onclick="window.__journalDate='${ds}';openJournal()" style="min-height:44px;width:100%;border-radius:12px;padding:4px 0;box-sizing:border-box;${sel===ds?"background:#22c55e;color:#fff;font-weight:800":""}">${d}${dot}</button>`;}
+ const calHtml=`<div style="background:rgba(255,255,255,.05);border-radius:18px;padding:14px;margin:12px auto;max-width:520px;width:100%;box-sizing:border-box">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
    <button onclick="window.__calMonth='${cm===1?cy-1:cy}-${String(cm===1?12:cm-1).padStart(2,"0")}';openJournal()">‹</button>
    <b>${first.toLocaleDateString([],{month:"long",year:"numeric",timeZone:"UTC"})}</b>
