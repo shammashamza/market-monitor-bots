@@ -182,7 +182,7 @@ async function setupAlert(m:any,pl:any,stratName:string){
   +"\nPaper-trading signal only. No profit is guaranteed.";
  try{await fetch(SB_URL+"/functions/v1/send-push",{method:"POST",
   headers:{"apikey":ANON,"Authorization":"Bearer "+SERVICE,"Content-Type":"application/json"},
-  body:JSON.stringify({type:"setup",key:pl.strategy+"-"+m.id+"-"+pl.grade+pl.dir+"-"+Math.round(pl.entry),
+  body:JSON.stringify({type:"setup",key:pl.strategy+"-"+m.id+"-"+pl.dir+"-"+new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"}),
    title:"⭐ "+pl.grade+" SETUP",body})});}catch(e){console.log("setup alert failed",String(e));}
 }
 Deno.serve(async(req)=>{
