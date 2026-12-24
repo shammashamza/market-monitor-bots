@@ -70,6 +70,11 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 @keyframes livePulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.7)}70%{box-shadow:0 0 0 10px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}.liveDot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#22c55e;animation:livePulse 1.6s infinite;vertical-align:middle}.closedDot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ef4444;vertical-align:middle}
 
 /* iOS-style polish */
+.stratSeg{display:flex;gap:4px;background:rgba(127,127,127,.14);border:1px solid rgba(127,127,127,.22);border-radius:14px;padding:4px;margin-bottom:10px}
+.stratSeg button{flex:1 1 0!important;min-width:0!important;min-height:40px!important;height:40px!important;padding:0 6px!important;border:none!important;border-radius:11px!important;font-size:14px!important;font-weight:600!important;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:transparent;color:inherit;transition:background .18s ease,color .18s ease,transform .12s ease;-webkit-tap-highlight-color:transparent}
+.stratSeg button:active{transform:scale(.97)}
+.stratSeg button.on{background:var(--gold,#f5a623)!important;color:#111!important;font-weight:700!important;box-shadow:0 3px 10px rgba(245,166,35,.35)}
+
 :root{--radius:18px}
 body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 button,select{border-radius:999px!important;min-height:40px;padding:8px 16px;font-weight:600;backdrop-filter:blur(12px)}
@@ -626,7 +631,7 @@ function renderSignal(m){
   const keepOpen=(document.getElementById("openTrades")||{}).innerHTML||"";
   const cls=pl.dir==="LONG"?"buy":"sell";
   document.getElementById("signal").innerHTML=`
-   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${ACTIVE_STRATEGIES.map(id=>`<button onclick="setStrategy('${id}')" style="flex:1 1 30%;padding:8px 2px;font-size:13px;border-radius:8px;border:1px solid var(--border,#333);cursor:pointer;font-weight:${id===strategy?"800":"400"};background:${id===strategy?"var(--gold,#d4a017)":"transparent"};color:${id===strategy?"#111":"inherit"}">${STRATEGIES[id].name}</button>`).join("")}</div>
+   <div class="stratSeg">${ACTIVE_STRATEGIES.map(id=>`<button class="${id===strategy?"on":""}" onclick="setStrategy('${id}')">${({smc:"🧠 SMC 3R",trend:"📈 Trend",topg:"🎯 TopG"}[id]||STRATEGIES[id].name)}</button>`).join("")}</div>
    <div class="muted" style="margin-bottom:8px">${STRATEGIES[strategy].desc}${(strategy==="scalp1"||strategy==="scalp3")&&m.id!=="gold"?"<br>⚠️ Scalp strategies are gold-only — no paper trade or pop-up on "+m.name+".":strategy==="indexvwap"&&m.id==="gold"?"<br>⚠️ Index EMA+VWAP is S&P 500/Nasdaq only — no paper trade or pop-up on Gold.":strategy==="magic"&&m.id!=="gold"?"<br>⚠️ Magic Lines is Gold only — no paper trade or pop-up on "+m.name+".":strategy==="topg"&&m.id!=="gold"?"<br>⚠️ TopG is Gold only — no paper trade or pop-up on "+m.name+".":""}</div>
    <div class="sig ${live?cls:"watch"}">${live?(pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT")+" · Grade "+pl.grade:"⚪ WAIT · Grade "+pl.grade+" — no trade (A/A+ only)"}</div>
    <div class="muted">Market bias: <b style="color:${pl.marketBias&&pl.marketBias.dir==="LONG"?"var(--green)":pl.marketBias&&pl.marketBias.dir==="SHORT"?"var(--red)":"var(--muted)"}">${pl.marketBias?pl.marketBias.dir+" ("+(pl.marketBias.score>0?"+":"")+pl.marketBias.score+")":"—"}</b>${pl.biasAgainst?" · ⚠️ <b style=\"color:var(--gold)\">against bias — reduce risk to half (0.5%)</b>":""}</div>
