@@ -794,14 +794,17 @@ async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)
  let trades=[];try{const rows=await sbFetch("/rest/v1/server_trades?select=data&order=updated_at.desc&limit=1000");trades=rows.map(r=>r.data).filter(Boolean);
   const todayQ=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"});
   const isToday=ts=>ts&&new Date(ts).toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"})===todayQ;
+  trades=trades.map(t=>{const res=t.result||t.status;const norm=res==="win"||res==="loss"?"loss":res;
+   t._w=res==="win";t._l=res==="loss";t._b=res==="be"||res==="breakeven";
+   t._r=(t.resultR!=null?t.resultR:(t.r!=null?t.r:0));return t;});
   window.__allServerTrades=trades;
   trades=trades.filter(t=>["running","pending"].includes(t.status)||isToday(t.closedAt||t.updatedAt||t.openedAt));}catch(e){el.innerHTML="Login to see server stats";return;}
  const names={smc:["🧠","SMC","Sweep + FVG"],trend:["📈","Trend","A/A+"],bos:["⚡","BOS","SMSFX 1m"]};
  el.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">'
  +["smc","trend","bos"].map(id=>{const t=trades.filter(x=>(x.strategy||"trend")===id);
-  const w=t.filter(x=>x.status==="win").length,l=t.filter(x=>x.status==="loss").length,b=t.filter(x=>x.status==="be").length;
-  const run=t.filter(x=>x.status==="running").length,pen=t.filter(x=>x.status==="pending").length,exp=t.filter(x=>x.status==="expired").length,cl=t.filter(x=>x.status==="closed").length;
-  const nr=t.reduce((a,x)=>a+(x.resultR||0)*(x.riskMult||1),0);
+  const w=t.filter(x=>x._w).length,l=t.filter(x=>x._l).length,b=t.filter(x=>x._b).length;
+  const run=t.filter(x=>x.status==="running"||x.status==="open").length,pen=t.filter(x=>x.status==="pending").length,exp=t.filter(x=>x.status==="expired").length,cl=t.filter(x=>x.status==="closed"&&!x._w&&!x._l&&!x._b).length;
+  const nr=t.reduce((a,x)=>a+(x._r||0)*(x.riskMult||1),0);
   const cell=(v,lab,c)=>`<div style="text-align:center"><div style="font-size:22px;font-weight:800;color:${c}">${v}</div><div class="muted" style="font-size:11px">${lab}</div></div>`;
   return `<div style="background:rgba(255,255,255,.04);border:1px solid var(--line,#333);border-radius:14px;padding:12px">
    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b>${names[id][0]} ${names[id][1]}</b><small class="muted">${names[id][2]}</small></div>
@@ -810,8 +813,8 @@ async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)
    <div class="muted" style="text-align:center;font-size:11px;margin-top:6px">▶ ${run} running · ⏳ ${pen} pending · ⌛ ${exp} expired${cl?" · "+cl+" closed*":""}</div></div>`;}).join("")
 
  +(()=>{const all=window.__allServerTrades||[];const qd=ts=>new Date(ts).toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"});
-  const nowQ=qd(Date.now());const closed=all.filter(t=>["win","loss","be"].includes(t.status)&&(t.closedAt||t.openedAt)&&qd(t.closedAt||t.openedAt)>="2026-12-24");
-  const sum=f=>closed.filter(f).reduce((a,x)=>a+(x.resultR||0)*(x.riskMult||1),0);
+  const nowQ=qd(Date.now());const closed=all.filter(t=>(t._w||t._l||t._b)&&(t.closedAt||t.openedAt)&&qd(t.closedAt||t.openedAt)>="2026-12-24");
+  const sum=f=>closed.filter(f).reduce((a,x)=>a+(x._r||0)*(x.riskMult||1),0);
   const daily=sum(t=>qd(t.closedAt||t.openedAt)===nowQ);
   const weekly=sum(t=>Date.now()-(t.closedAt||t.openedAt)<7*864e5);
   const monthly=sum(t=>qd(t.closedAt||t.openedAt).slice(0,7)===nowQ.slice(0,7));
