@@ -8,19 +8,21 @@ const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const db = createClient(SB_URL, SERVICE);
 
 
-const YAHOO: Record<string, string> = { gold: "GC=F", us100: "NQ=F", spx: "ES=F" };
+// App-scale spot symbols (same as the app / scan-setups tvReads).
+// Yahoo futures (GC=F/NQ=F/ES=F) sit on a different scale and must not
+// manage app-scale trades.
+const TV: Record<string, string> = { gold: "OANDA:XAUUSD", us100: "FOREXCOM:NAS100", spx: "SP:SPX" };
 async function prices(): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
-  for (const [market, y] of Object.entries(YAHOO)) {
+  for (const [market, sym] of Object.entries(TV)) {
     try {
       const r = await fetch(
-        "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(y) + "?interval=1m&range=1d",
-        { headers: { "User-Agent": "Mozilla/5.0" } },
+        "https://scanner.tradingview.com/symbol?symbol=" + encodeURIComponent(sym) + "&fields=close",
       );
       const d = await r.json();
-      const v = +(d?.chart?.result?.[0]?.meta?.regularMarketPrice || 0);
+      const v = +(d?.close || 0);
       if (v > 0) out[market] = v;
-    } catch (e) { console.log("yahoo price failed", market, String(e)); }
+    } catch (e) { console.log("tv price failed", market, String(e)); }
   }
   return out;
 }
@@ -99,6 +101,10 @@ Deno.serve(async (req) => {
     if (!t || (t.status !== "pending" && t.status !== "running")) continue;
     const price = px[t.market];
     if (!price) continue;
+    // Scale guard: never manage a trade with a price on a different scale.
+    if (t.entry && Math.abs(price - t.entry) / t.entry > 0.05) {
+      console.log("scale guard skip", t.id, price, t.entry); continue;
+    }
     if (manage(t, price, news)) {
       const { error: upErr } = await db.from("server_trades")
         .update({ data: t, updated_at: new Date().toISOString() })

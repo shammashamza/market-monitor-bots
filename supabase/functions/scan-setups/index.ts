@@ -211,7 +211,12 @@ Deno.serve(async(req)=>{
   let tv:any=null,candles:any[]=[];
   try{tv=await tvReads(m);}catch(e){console.log("tv failed",m.id,String(e));}
   candles=await derivCandles(m.deriv);
-  const price=candles.length?candles[candles.length-1].c:(tv?tv.price:0);
+  if(candles.length&&tv&&tv.price){
+    const off=tv.price-candles[candles.length-1].c;
+    if(Math.abs(off)/tv.price>0.001)
+      candles=candles.map((c:any)=>({t:c.t,o:c.o+off,h:c.h+off,l:c.l+off,c:c.c+off}));
+  }
+  const price=tv?tv.price:(candles.length?candles[candles.length-1].c:0);
   if(!price||!tv){summary[m.id]="no data";continue;}
   const reads=tv.reads;
   const plans:any[]=[];
