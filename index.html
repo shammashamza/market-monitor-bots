@@ -113,7 +113,7 @@ button,select{border-radius:999px!important;min-height:40px;padding:8px 16px;fon
 <section class="card" style="display:none"><h2>Trade status &amp; results</h2>
 <div class="tabs" id="periodTabs"></div>
 <div id="results">Loading…</div></section>
-<section class="card" id="wlbeCard" style="margin-bottom:18px"><h2>📊 W / L / BE by strategy · Today</h2><div id="wlbeBody">Loading…</div></section>
+<section class="card" id="wlbeCard" style="margin-bottom:18px"><h2>📊 💰 Profit · Today</h2><div id="wlbeBody">Loading…</div></section>
 <section class="card" id="botActivity" style="margin-top:18px"><h2>🤖 Your control room · Watch every trade, live</h2><div style="background:#04150c;border-radius:16px;padding:12px;margin:8px 0"><h3 style="color:#7CFC90;margin:4px">📡 RADAR <span style="color:#22c55e">● LIVE</span></h3><canvas id="mmRadar" width="1280" height="1040" style="width:100%"></canvas><div id="mmRadarCap" style="color:#a7f3d0;text-align:center">Gold · US100 · S&P 500</div></div><div id="botActivityBody" style="display:none">Loading bot activity…</div></section>
 
 <div style="display:none"><h2>Pick your bot</h2><div class="grid" id="bots"></div></div>
@@ -223,7 +223,7 @@ const STRATEGIES={
 ,
  indexvwap:{name:"🎯 Index EMA+VWAP 3m",desc:"S&P 500 & Nasdaq only · 3m chart · long: price>VWAP + EMA9>EMA20 (5m) · entry EMA9 pullback · RSI filter 50–75 / 25–50 · SL 1.5×ATR(5m) · TP 1.5×ATR = 1R · NY session best",
    tfs:["5m","15m"],weights:{"5m":0.7,"15m":0.3},atrTf:"5m",zoneTf:"5m",slMult:1.5,tpMult:1.5,chartIv:"3",aScore:60,needAlign:2},
- smc:{name:"🧠 SMC Sweep + FVG 3R",desc:"Gold 1H · Nasdaq 15m · S&P 500 15m · liquidity sweep + BOS + Fair Value Gap · limit entry at FVG midpoint on retrace · SL beyond sweep · 50% partial at +1.5R, rest TP 3R · session filter Gold only · backtest 3y 1H: Gold +93R · Nasdaq +84R · S&P +142R · signal updates every 15 min",
+ smc:{name:"🧠 SMC 3R",desc:"Gold 1H · Nasdaq 15m · S&P 500 15m · liquidity sweep + BOS + Fair Value Gap · limit entry at FVG midpoint on retrace · SL beyond sweep · 50% partial at +1.5R, rest TP 3R · session filter Gold only · backtest 3y 1H: Gold +93R · Nasdaq +84R · S&P +142R · signal updates every 15 min",
    tfs:["15m"],weights:{"15m":1},atrTf:"15m",zoneTf:"15m",slMult:1,tpMult:3,chartIv:"15",aScore:60,needAlign:1},
  bos:{name:"⚡ SMSFX BOS 1m",desc:"Gold, US100 & S&P 500 · 1m BOS full-candle zone · price leaves zone, then limit entry on retrace to zone edge · SL 30 pips ($3.00), 40 pips if zone wider than 30 pips · TP 60 pips (1:2) · close 40% at +40 pips, 70% at +60 pips, rest TP 60 · breakeven at +55 pips · 1st zone tap Grade A+ · 2nd tap Grade A · after 2 taps zone ignored, no alert · no entries in consolidation · bias aligned · max 5 paper trades/day · live 1m feed in app",
    tfs:["3m","5m","15m","1h","4h"],weights:{"3m":0.15,"5m":0.2,"15m":0.25,"1h":0.2,"4h":0.2},atrTf:"1m",zoneTf:"1m",slMult:30,tpMult:60,chartIv:"1",aScore:60,needAlign:3},
@@ -237,7 +237,7 @@ async function loadStratSettings(){try{const rows=await sbFetch("/rest/v1/app_se
 async function adminToggleStrat(id){if(!PROFILE||!PROFILE.is_admin)return;const next=!STRAT_ON[id];if(!confirm((next?"Enable ":"Disable ")+id.toUpperCase()+" for ALL subscribers?"))return;
  try{await sbFetch("/rest/v1/app_settings?id=eq.1",{method:"PATCH",body:JSON.stringify({[id]:next})});await loadStratSettings();alert(id.toUpperCase()+(next?" enabled ✅":" disabled ⛔")+" for all subscribers");}catch(e){alert(e.message);}}
 function renderStratToggles(){const el=document.getElementById("stratToggles");if(!el)return;
- const names={smc:"🧠 SMC Sweep + FVG",trend:"📈 Trend A/A+",bos:"⚡ SMSFX BOS 1m"};
+ const names={smc:"🧠 SMC",trend:"📈 Trend A/A+",bos:"⚡ SMSFX BOS 1m"};
  el.innerHTML="<h3 style=\"margin:0 0 8px\">🎛️ Strategies (all subscribers)</h3>"+["smc","trend"].map(id=>
  `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line,#333)"><b>${names[id]}</b><button onclick="adminToggleStrat('${id}')" style="background:${STRAT_ON[id]?"#14532d":"#7f1d1d"};color:#fff;border-radius:999px;padding:6px 16px">${STRAT_ON[id]?"✅ Enabled":"⛔ Disabled"}</button></div>`).join("")
  +'<p class="muted" style="font-size:12px">Disabled = no new setups/trades/alerts for any active subscriber. Running trades finish at TP/SL.</p>';}
