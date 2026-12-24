@@ -450,7 +450,7 @@ function planInner(m,stratId){
     const grade=(fresh&&valid)?"A":sig?"B":"C";
     return {dir,aligned:grade==="A"?1:0,grade,entry,sl,tp,size:riskDist?1/riskDist:0,riskDist,tpDist:Math.abs(tp-entry),
       tf:{iv:m.id==="gold"?"60":"15",label:st.name+(sig?" · sweep "+fmt(sig.sweep_level,0)+(sig.fvg_bottom?" · FVG "+fmt(sig.fvg_bottom,0)+"–"+fmt(sig.fvg_top,0)+" · entry at midpoint":""):" · waiting for sweep+BOS+FVG")+" · chart "+(m.id==="gold"?"1h":"15m")},
-      atr:r15.atr,score:grade==="A"?(dir==="SHORT"?-70:70):0,reads:[r15],strategy:stratId,rr:3,slMult:1,tpMult:3,atrTf:"15m",totalTf:1,beR:999,partialR:1.5};
+      atr:r15.atr,score:grade==="A"?(dir==="SHORT"?-70:70):0,reads:[r15],strategy:stratId,rr:3,slMult:1,tpMult:3,atrTf:"15m",totalTf:1,beR:1.5,partialR:1.5};
   }
   if(stratId==="bos"){
     const r1=m.reads.find(r=>r.label==="1m");
@@ -753,7 +753,7 @@ function updateTrades(){
       const r=tradeR(open,price);
       if(open.partialR&&r>=open.partialR&&!open.partialTaken){open.partialTaken=true;changed=true;
         showPopup("💰 50% PARTIAL +"+open.partialR+"R",d,open,
-          "Price reached +"+open.partialR+"R. Close 50% here — remaining 50% runs to TP 3R, stop stays at original SL.");}
+          "Price reached +"+open.partialR+"R. Book 50% partial and move SL to entry "+fmt(open.entry,d.dec)+" (breakeven) — remaining 50% runs to TP 3R risk-free.");}
       if(open.partials){open.partialsTaken=open.partialsTaken||[];
         open.partials.forEach((p,idx)=>{if(r>=p.r&&!open.partialsTaken.includes(idx)){
           open.partialsTaken.push(idx);changed=true;
@@ -964,7 +964,7 @@ function openTradesHtml(){
       const taken=(t.partialsTaken||[]).includes(idx);
       const cum=bosPartials.slice(0,idx+1).reduce((a,x)=>a+x.pct,0);
       return `<div class="kv" style="border:none;padding:2px 0"><span class="muted">💰 Partial ${cum}%</span><b style="color:var(--gold)">${taken?"taken ✅ +"+p.pips+" pips locked":"close "+p.pct+"% at +"+p.pips+" pips ("+fmt(pp,dec)+")"+(d?" · "+dist(pp).toFixed(0)+unit+" away":"")}</b></div>`;}).join(""):"";
-    const partialRow=(partialR&&t.status==="running")?`<div class="kv" style="border:none;padding:2px 0"><span class="muted">💰 Partial close 50%</span><b style="color:var(--gold)">${t.partialTaken?"taken ✅ +"+partialR+"R locked":"at +"+partialR+"R ("+fmt(partialPrice,dec)+")"+(d?" · "+dist(partialPrice).toFixed(0)+unit+" away":"")}</b></div>`:"";
+    const partialRow=(partialR&&t.status==="running")?`<div class="kv" style="border:none;padding:2px 0"><span class="muted">💰 Partial close 50%</span><b style="color:var(--gold)">${t.partialTaken?"taken ✅ +"+partialR+"R locked · SL at entry":"at +"+partialR+"R ("+fmt(partialPrice,dec)+")"+(d?" · "+dist(partialPrice).toFixed(0)+unit+" away":"")}</b></div>`:"";
     return `<div style="border:1px solid var(--border,#333);border-radius:12px;padding:12px;margin:8px 0">
      <div class="kv" style="border:none;padding:0"><span><b>${t.market.toUpperCase()} ${t.dir}</b> · ${t.status==="running"?"▶️ Running":"⏳ Pending"}</span>
      <b style="color:${r>=0?"var(--green)":"var(--red)"}">${t.status==="running"?(r>=0?"+":"")+r.toFixed(2)+"R · $"+(r>=0?"+":"")+(r*(t.riskMult||1)).toFixed(2):""}</b></div>
