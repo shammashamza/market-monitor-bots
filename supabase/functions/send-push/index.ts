@@ -161,7 +161,7 @@ Deno.serve(async (req) => {
     }
     if (await inNewsWindow()) return json({ skipped: "news window" });
     if (!await claimEvent("setup:" + payload.key)) return json({ skipped: "duplicate" });
-    const isAplus = /A\+/.test(String(payload.key)) || /Grade A\+/.test(String(payload.title) + " " + String(payload.body || ""));
+    const isAplus = /A\+/.test(String(payload.key||"")) || /A\+/.test(String(payload.title||"") + " " + String(payload.body || "")) || payload.grade==="A+";
     // Telegram: A+ setups only (Shammas 2026-12-24). Web Push unchanged. Trade entry/BE/TP/SL Telegram unchanged.
     return json(await broadcast(String(payload.title).slice(0, 120), String(payload.body || "").slice(0, 1000), "setup:" + payload.key, isAplus));
   }
