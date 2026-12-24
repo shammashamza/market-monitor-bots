@@ -1235,16 +1235,21 @@ function selectMarket(id){current=id;render();chart();loadBotActivity();}
 
 function openJournal(){
  const all=(window.__allServerTrades||[]).slice().sort((a,b)=>((b.closedAt||b.openedAt||0)-(a.closedAt||a.openedAt||0)));
- const closed=all.filter(t=>t._w||t._l||t._b);
+ const qd=ts=>ts?new Date(ts).toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"}):"";
+ const dates=[...new Set(all.map(t=>qd(t.closedAt||t.openedAt)).filter(Boolean))];
+ const sel=window.__journalDate||"all";
+ const list=sel==="all"?all:all.filter(t=>qd(t.closedAt||t.openedAt)===sel);
+ const closed=list.filter(t=>t._w||t._l||t._b);
  const w=closed.filter(t=>t._w).length,l=closed.filter(t=>t._l).length,b=closed.filter(t=>t._b).length;
  const tot=closed.reduce((a,x)=>a+(x._r||0)*(x.riskMult||1),0);
- const run=all.filter(t=>t.status==="running"||t.status==="open").length,pen=all.filter(t=>t.status==="pending").length;
- const rows=all.map(t=>{const res=t.result||t.status;const r=t.resultR!=null?t.resultR:t.r;
-  const icon=res==="win"?"✅":res==="loss"?"🛑":(res==="be"||res==="breakeven")?"🛡️":res==="expired"?"⌛":"▶";
+ const rows=list.map(t=>{const res=t.result||t.status;const r=t.resultR!=null?t.resultR:t.r;
+  const col=res==="win"?"#22c55e":res==="loss"?"#ef4444":(res==="expired"||res==="be"||res==="breakeven")?"#eab308":"#888";
+  const bg=res==="win"?"rgba(34,197,94,.12)":res==="loss"?"rgba(239,68,68,.12)":(res==="expired"||res==="be"||res==="breakeven")?"rgba(234,179,8,.12)":"transparent";
+  const icon=res==="win"?"✅":res==="loss"?"🛑":res==="expired"?"⌛":(res==="be"||res==="breakeven")?"🛡️":"▶";
   const when=ts=>ts?new Date(ts).toLocaleString([],{timeZone:"Asia/Qatar",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false}):"—";
-  return `<div style="border:1px solid var(--border,#333);border-radius:12px;padding:12px;margin:8px 0">
+  return `<div style="border:2px solid ${col};background:${bg};border-radius:12px;padding:12px;margin:8px 0">
    <div class="kv" style="border:none;padding:0"><span><b>${icon} ${(t.market||"").toUpperCase()} ${t.dir||""}</b> · ${(STRATEGIES[t.strategy]||{}).name||t.strategy||""} · Grade ${t.grade||""}</span>
-   <b>${r!=null?((r>=0?"+":"")+(+r).toFixed(2)+"R"):res}</b></div>
+   <b style="color:${col}">${r!=null?((r>=0?"+":"")+(+r).toFixed(2)+"R"):res}</b></div>
    <div class="muted" style="margin:4px 0">Entry ${fmt(t.entry,2)} · SL ${fmt(t.sl,2)} · TP ${fmt(t.tp,2)}${t.partialDone?" · 50% partial +1.5R":""}${t.be?" · BE set":""}</div>
    <div class="muted">Opened ${when(t.openedAt)} · Closed ${when(t.closedAt)} Qatar</div></div>`}).join("");
  let m=document.getElementById("journalModal");
@@ -1252,10 +1257,13 @@ function openJournal(){
   m.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px";
   m.onclick=e=>{if(e.target===m)m.style.display="none"};document.body.appendChild(m);}
  m.innerHTML=`<div style="background:var(--bg,#0b120e);color:var(--text,#fff);max-width:720px;width:100%;max-height:90vh;overflow:auto;border-radius:16px;padding:18px">
-  <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">📓 Trade Journal</b>
-  <button onclick="document.getElementById('journalModal').style.display='none'">✕ Close</button></div>
-  <p class="muted">${w}W · ${l}L · ${b}BE · ${tot>=0?"+":""}${tot.toFixed(2)}R total · ▶ ${run} running · ⏳ ${pen} pending · ${all.length} trades journalled automatically (server — same for all)</p>
-  ${rows||'<p class="muted">No trades journalled yet.</p>'}</div>`;
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:18px">📓 Trade Journal</b>
+  <span><select onchange="window.__journalDate=this.value;openJournal()" style="padding:6px;border-radius:8px">
+   <option value="all" ${sel==="all"?"selected":""}>All dates</option>
+   ${dates.map(d=>`<option value="${d}" ${sel===d?"selected":""}>${d}</option>`).join("")}</select>
+  <button onclick="document.getElementById('journalModal').style.display='none'">✕ Close</button></span></div>
+  <p class="muted">${w}W · ${l}L · ${b}BE · ${tot>=0?"+":""}${tot.toFixed(2)}R · ${list.length} trades · <span style="color:#22c55e">■ Win</span> <span style="color:#ef4444">■ Loss</span> <span style="color:#eab308">■ Expired/BE</span></p>
+  ${rows||'<p class="muted">No trades for this date.</p>'}</div>`;
  m.style.display="flex";
 }
 function manualRefresh(){
