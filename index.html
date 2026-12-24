@@ -1260,7 +1260,8 @@ async function openJournal(){
  const qd=ts=>ts?new Date(ts).toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"}):"";
  const dates=[...new Set(all.filter(t=>t.strategy!=="bos"&&(t.result||t.status)!=="expired").map(t=>qd(t.closedAt||t.openedAt)).filter(Boolean))];
  const sel=window.__journalDate||"all";
- const vis=all.filter(t=>t.strategy!=="bos"&&(t.result||t.status)!=="expired");const list=sel==="all"?vis:vis.filter(t=>qd(t.closedAt||t.openedAt)===sel);
+ const seen=new Set();const dedup=all.filter(t=>{const k=[t.strategy,t.market,t.dir,Math.round(t.entry),t.grade].join("-");if(seen.has(k))return false;seen.add(k);return true;});
+ const vis=dedup.filter(t=>t.strategy!=="bos"&&(t.result||t.status)!=="expired");const list=sel==="all"?vis:vis.filter(t=>qd(t.closedAt||t.openedAt)===sel);
  const closed=list.filter(t=>t._w||t._l||t._b);
  const w=closed.filter(t=>t._w).length,l=closed.filter(t=>t._l).length,b=closed.filter(t=>t._b).length;
  const tot=closed.reduce((a,x)=>a+(x._r||0)*(x.riskMult||1),0);
