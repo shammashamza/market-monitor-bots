@@ -55,6 +55,7 @@ function manage(t: any, price: number, news: boolean): boolean {
     const risk = Math.abs(t.entry - t.sl);
     const r = risk ? (long ? price - t.entry : t.entry - price) / risk : 0;
     let changed = false;
+    if (t.partialR && r >= t.partialR && !t.partialTaken) { t.partialTaken = true; t.be = true; changed = true; }
     if (r >= (t.beR || 1) && !t.be) { t.be = true; changed = true; }
     const tpHit = long ? price >= t.tp : price <= t.tp;
     const slHit = long ? price <= t.sl : price >= t.sl;
@@ -62,7 +63,7 @@ function manage(t: any, price: number, news: boolean): boolean {
     if (tpHit || slHit || beHit) {
       t.status = tpHit ? "win" : beHit && !slHit ? "be" : "loss";
       t.closedAt = now; t.closePrice = price;
-      t.resultR = t.status === "win" ? (t.rr || 1.67) : t.status === "be" ? 0 : -1;
+      t.resultR = t.partialTaken ? (t.status === "win" ? 0.5*t.partialR+0.5*(t.rr||3) : t.status === "be" ? 0.5*t.partialR : 0.5*t.partialR-0.5) : (t.status === "win" ? (t.rr || 1.67) : t.status === "be" ? 0 : -1); if(t.partialTaken&&t.resultR>0)t.status="win";
       return true;
     }
     return changed;
