@@ -223,7 +223,7 @@ async function adminToggleStrat(id){if(!PROFILE||!PROFILE.is_admin)return;const 
  try{await sbFetch("/rest/v1/app_settings?id=eq.1",{method:"PATCH",body:JSON.stringify({[id]:next})});await loadStratSettings();alert(id.toUpperCase()+(next?" enabled ✅":" disabled ⛔")+" for all subscribers");}catch(e){alert(e.message);}}
 function renderStratToggles(){const el=document.getElementById("stratToggles");if(!el)return;
  const names={smc:"🧠 SMC Sweep + FVG",trend:"📈 Trend A/A+",bos:"⚡ SMSFX BOS 1m"};
- el.innerHTML="<h3 style=\"margin:0 0 8px\">🎛️ Strategies (all subscribers)</h3>"+["smc","trend","bos"].map(id=>
+ el.innerHTML="<h3 style=\"margin:0 0 8px\">🎛️ Strategies (all subscribers)</h3>"+["smc","trend"].map(id=>
  `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line,#333)"><b>${names[id]}</b><button onclick="adminToggleStrat('${id}')" style="background:${STRAT_ON[id]?"#14532d":"#7f1d1d"};color:#fff;border-radius:999px;padding:6px 16px">${STRAT_ON[id]?"✅ Enabled":"⛔ Disabled"}</button></div>`).join("")
  +'<p class="muted" style="font-size:12px">Disabled = no new setups/trades/alerts for any active subscriber. Running trades finish at TP/SL.</p>';}
 setInterval(loadStratSettings,60000);setTimeout(loadStratSettings,4000);
@@ -716,7 +716,7 @@ function updateTrades(){
   let trades=getTrades(),changed=false;
   for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;
    // Track open trades from removed (legacy) strategies to TP/SL/BE too; both active strategies open new paper trades so their overall R can be compared fairly.
-   const stratIds=[...new Set([...ACTIVE_STRATEGIES,...trades.filter(t=>t.market===m.id&&(t.status==="pending"||t.status==="running")).map(t=>t.strategy||"trend")])];
+   const stratIds=[...new Set([...ACTIVE_STRATEGIES.filter(id=>id!=="bos"),...trades.filter(t=>t.market===m.id&&(t.status==="pending"||t.status==="running")).map(t=>t.strategy||"trend")])];
    for(const stratId of stratIds){
     if((stratId==="scalp1"||stratId==="scalp3")&&m.id!=="gold")continue;
     if(stratId==="indexvwap"&&m.id==="gold")continue;
@@ -801,7 +801,7 @@ async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)
   trades=trades.filter(t=>["running","pending"].includes(t.status)||isToday(t.closedAt||t.updatedAt||t.openedAt));}catch(e){el.innerHTML="Login to see server stats";return;}
  const names={smc:["🧠","SMC","Sweep + FVG"],trend:["📈","Trend","A/A+"],bos:["⚡","BOS","SMSFX 1m"]};
  el.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">'
- +["smc","trend","bos"].map(id=>{const t=trades.filter(x=>(x.strategy||"trend")===id);
+ +["smc","trend"].map(id=>{const t=trades.filter(x=>(x.strategy||"trend")===id);
   const w=t.filter(x=>x._w).length,l=t.filter(x=>x._l).length,b=t.filter(x=>x._b).length;
   const run=t.filter(x=>x.status==="running"||x.status==="open").length,pen=t.filter(x=>x.status==="pending").length,exp=t.filter(x=>x.status==="expired").length,cl=t.filter(x=>x.status==="closed"&&!x._w&&!x._l&&!x._b).length;
   const nr=t.reduce((a,x)=>a+(x._r||0)*(x.riskMult||1),0);
@@ -813,7 +813,7 @@ async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)
    <div class="muted" style="text-align:center;font-size:11px;margin-top:6px">▶ ${run} running · ⏳ ${pen} pending · ⌛ ${exp} expired${cl?" · "+cl+" closed*":""}</div></div>`;}).join("")
 
  +(()=>{const all=window.__allServerTrades||[];const qd=ts=>new Date(ts).toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"});
-  const nowQ=qd(Date.now());const closed=all.filter(t=>(t._w||t._l||t._b)&&(t.closedAt||t.openedAt)&&qd(t.closedAt||t.openedAt)>="2026-12-24");
+  const nowQ=qd(Date.now());const closed=all.filter(t=>t.strategy!=="bos"&&(t._w||t._l||t._b)&&(t.closedAt||t.openedAt)&&qd(t.closedAt||t.openedAt)>="2026-12-24");
   const sum=f=>closed.filter(f).reduce((a,x)=>a+(x._r||0)*(x.riskMult||1),0);
   const daily=sum(t=>qd(t.closedAt||t.openedAt)===nowQ);
   const weekly=sum(t=>Date.now()-(t.closedAt||t.openedAt)<7*864e5);

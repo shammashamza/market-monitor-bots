@@ -266,6 +266,7 @@ Deno.serve(async(req)=>{
   for(const pl of plans){
    if(pl.grade!=="A"&&pl.grade!=="A+")continue;
    await setupAlert(m,pl,pl.name);
+   if(pl.strategy==="bos")continue; // BOS alert only, no paper trade (Shammas 2026-12-24)
    const open=trades.find((t:any)=>t.market===m.id&&t.strategy===pl.strategy&&(t.status==="pending"||t.status==="running"));
    if(open)continue;
    if(pl.strategy==="bos"&&bosToday+created.filter(x=>x.includes("-bos-")).length>=5)continue;
