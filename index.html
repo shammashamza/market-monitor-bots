@@ -801,7 +801,7 @@ async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)
    <div class="muted" style="text-align:center;font-size:11px;margin-top:6px">▶ ${run} running · ⏳ ${pen} pending · ⌛ ${exp} expired${cl?" · "+cl+" closed*":""}</div></div>`;}).join("")
 
  +(()=>{const all=window.__allServerTrades||[];const qd=ts=>new Date(ts).toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"});
-  const nowQ=qd(Date.now());const closed=all.filter(t=>["win","loss","be"].includes(t.status)&&(t.closedAt||t.openedAt));
+  const nowQ=qd(Date.now());const closed=all.filter(t=>["win","loss","be"].includes(t.status)&&(t.closedAt||t.openedAt)&&qd(t.closedAt||t.openedAt)>="2026-12-24");
   const sum=f=>closed.filter(f).reduce((a,x)=>a+(x.resultR||0)*(x.riskMult||1),0);
   const daily=sum(t=>qd(t.closedAt||t.openedAt)===nowQ);
   const weekly=sum(t=>Date.now()-(t.closedAt||t.openedAt)<7*864e5);
@@ -810,7 +810,7 @@ async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)
   return `<div style="background:rgba(255,255,255,.04);border:1px solid var(--line,#333);border-radius:14px;padding:12px">
    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>💰 Total R</b><small class="muted">All strategies</small></div>
    ${row("Daily",daily)}${row("Weekly",weekly)}${row("Monthly",monthly)}
-   <div class="muted" style="text-align:center;font-size:11px;margin-top:8px">Qatar time · closed trades</div></div>`;})()
+   <div class="muted" style="text-align:center;font-size:11px;margin-top:8px">Counting from 24 Dec 2026 · Qatar time</div></div>`;})()
  +'</div><p class="muted" style="margin:8px 0 0;font-size:12px">Server trades — same for all subscribers. *Closed = finished without W/L/BE result.</p>';}
 setInterval(renderWlbe,60000);setTimeout(renderWlbe,3000);
 async function phoneNotify(title,body){if(localStorage.getItem("mmb-notify")==="off")return;try{playAlertSound();
