@@ -819,7 +819,7 @@ async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)
   const weekly=sum(t=>Date.now()-(t.closedAt||t.openedAt)<7*864e5);
   const monthly=sum(t=>qd(t.closedAt||t.openedAt).slice(0,7)===nowQ.slice(0,7));
   const row=(lab,v)=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line,#333)"><span class="muted">${lab}</span><b style="color:${v>=0?"var(--green)":"var(--red)"}">${v>=0?"+":""}${v.toFixed(2)}R</b></div>`;
-  return `<div style="background:rgba(255,255,255,.04);border:1px solid var(--line,#333);border-radius:14px;padding:12px">
+  return `<div style="grid-column:1/-1;background:rgba(255,255,255,.04);border:1px solid var(--line,#333);border-radius:14px;padding:12px">
    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>💰 Total R</b><small class="muted">All strategies</small></div>
    ${row("Daily",daily)}${row("Weekly",weekly)}${row("Monthly",monthly)}
    <div class="muted" style="text-align:center;font-size:11px;margin-top:8px">Counting from 24 Dec 2026 · Qatar time</div></div>`;})()
