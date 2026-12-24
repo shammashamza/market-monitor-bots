@@ -54,8 +54,8 @@ async function telegramSend(title: string, body: string) {
   } catch (e) { console.log("telegram error", String(e)); return false; }
 }
 
-async function broadcast(title: string, body: string, tag: string) {
-  const telegram = await telegramSend(title, body);
+async function broadcast(title: string, body: string, tag: string, telegramAllowed = true) {
+  const telegram = telegramAllowed ? await telegramSend(title, body) : false;
   const v = await vapid();
   webpush.setVapidDetails("mailto:admin@market-monitor.app", v.vapid_public, v.vapid_private);
   const { data: subs } = await db.from("push_subscriptions").select("*");
@@ -161,7 +161,9 @@ Deno.serve(async (req) => {
     }
     if (await inNewsWindow()) return json({ skipped: "news window" });
     if (!await claimEvent("setup:" + payload.key)) return json({ skipped: "duplicate" });
-    return json(await broadcast(String(payload.title).slice(0, 120), String(payload.body || "").slice(0, 1000), "setup:" + payload.key));
+    const isAplus = /A\+/.test(String(payload.key)) || /Grade A\+/.test(String(payload.title) + " " + String(payload.body || ""));
+    // Telegram: A+ setups only (Shammas 2026-12-24). Web Push unchanged. Trade entry/BE/TP/SL Telegram unchanged.
+    return json(await broadcast(String(payload.title).slice(0, 120), String(payload.body || "").slice(0, 1000), "setup:" + payload.key, isAplus));
   }
 
   return json({ error: "unknown payload" }, 400);
