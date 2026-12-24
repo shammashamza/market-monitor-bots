@@ -199,8 +199,8 @@ async function fetchMarket(m){
           signal:score>=45?"BUY":score<=-45?"SELL":"WATCH"};
 }
 const STRATEGIES={
- trend:{name:"📈 Trend A/A+",desc:"15m/1h/4h trend · pullback entry · SL 1.5×ATR(1h) · TP 2.5×ATR · max 2 trades/day",
-   tfs:["15m","1h","4h"],weights:{"15m":0.15,"1h":0.35,"4h":0.4},atrTf:"1h",zoneTf:"1h",slMult:1.5,tpMult:2.5,chartIv:"15",aScore:65,needAlign:3},
+ trend:{name:"📈 Trend A/A+",desc:"15m/1h/4h trend · pullback entry · SL 1.5×ATR(1h) · TP 3×ATR (1:2) · max 2 trades/day",
+   tfs:["15m","1h","4h"],weights:{"15m":0.15,"1h":0.35,"4h":0.4},atrTf:"1h",zoneTf:"1h",slMult:1.5,tpMult:3,chartIv:"15",aScore:65,needAlign:3},
  scalp1:{name:"⚡ Gold Scalp 1m",desc:"1m trigger + 5m confirm + 15m trend filter · entry at 1m EMA9 pullback · SL 1.2×ATR(5m) · TP 1.8×ATR · London/NY sessions only · spread-sensitive",
    tfs:["1m","5m","15m"],weights:{"1m":0.5,"5m":0.3,"15m":0.2},atrTf:"5m",zoneTf:"1m",slMult:1.2,tpMult:1.8,chartIv:"1",aScore:60,needAlign:3},
  scalp3:{name:"⚡ Gold Scalp 3m",desc:"3m chart · 1m/5m trigger-confirm + 15m/1h trend filter · entry at 1m EMA9 pullback · SL 1.2×ATR(5m) · TP 1.8×ATR · London/NY sessions only",
@@ -208,17 +208,17 @@ const STRATEGIES={
 ,
  indexvwap:{name:"🎯 Index EMA+VWAP 3m",desc:"S&P 500 & Nasdaq only · 3m chart · long: price>VWAP + EMA9>EMA20 (5m) · entry EMA9 pullback · RSI filter 50–75 / 25–50 · SL 1.5×ATR(5m) · TP 1.5×ATR = 1R · NY session best",
    tfs:["5m","15m"],weights:{"5m":0.7,"15m":0.3},atrTf:"5m",zoneTf:"5m",slMult:1.5,tpMult:1.5,chartIv:"3",aScore:60,needAlign:2},
- smc:{name:"🧠 SMC Sweep + FVG 3R",desc:"Gold 1H · Nasdaq 15m · S&P 500 15m · liquidity sweep + BOS + Fair Value Gap · limit entry at FVG midpoint on retrace · SL beyond sweep · 50% partial at +1.5R, rest TP 3R · session filter Gold only · backtest 3y 1H: Gold +93R · Nasdaq +84R · S&P +142R · signal updates every 15 min",
-   tfs:["15m"],weights:{"15m":1},atrTf:"15m",zoneTf:"15m",slMult:1,tpMult:3,chartIv:"15",aScore:60,needAlign:1},
- bos:{name:"⚡ SMSFX BOS 1m",desc:"Gold, US100 & S&P 500 · 1m BOS full-candle zone · price leaves zone, then limit entry on retrace to zone edge · SL 30 pips ($3.00), 40 pips if zone wider than 30 pips · TP 100 pips ($10.00) · close 40% at +40 pips, 70% at +60 pips, rest TP 100 · breakeven at +55 pips · 1st zone tap Grade A+ · 2nd tap Grade A · after 2 taps zone ignored, no alert · no entries in consolidation · bias aligned · max 5 paper trades/day · live 1m feed in app",
-   tfs:["3m","5m","15m","1h","4h"],weights:{"3m":0.15,"5m":0.2,"15m":0.25,"1h":0.2,"4h":0.2},atrTf:"1m",zoneTf:"1m",slMult:30,tpMult:100,chartIv:"1",aScore:60,needAlign:3},
+ smc:{name:"🧠 SMC Sweep + FVG 2R",desc:"Gold 1H · Nasdaq 15m · S&P 500 15m · liquidity sweep + BOS + Fair Value Gap · limit entry at FVG midpoint on retrace · SL beyond sweep · 50% partial at +1.5R, rest TP 2R · session filter Gold only · backtest 3y 1H: Gold +93R · Nasdaq +84R · S&P +142R · signal updates every 15 min",
+   tfs:["15m"],weights:{"15m":1},atrTf:"15m",zoneTf:"15m",slMult:1,tpMult:2,chartIv:"15",aScore:60,needAlign:1},
+ bos:{name:"⚡ SMSFX BOS 1m",desc:"Gold, US100 & S&P 500 · 1m BOS full-candle zone · price leaves zone, then limit entry on retrace to zone edge · SL 30 pips ($3.00), 40 pips if zone wider than 30 pips · TP 60 pips (1:2) · close 40% at +40 pips, 70% at +60 pips, rest TP 60 · breakeven at +55 pips · 1st zone tap Grade A+ · 2nd tap Grade A · after 2 taps zone ignored, no alert · no entries in consolidation · bias aligned · max 5 paper trades/day · live 1m feed in app",
+   tfs:["3m","5m","15m","1h","4h"],weights:{"3m":0.15,"5m":0.2,"15m":0.25,"1h":0.2,"4h":0.2},atrTf:"1m",zoneTf:"1m",slMult:30,tpMult:60,chartIv:"1",aScore:60,needAlign:3},
  magic:{name:"🪄 Magic Lines (Gold)",desc:"Gold only · 1h swing high/low lines · buy lower lines, sell upper lines · 15m signal candle entry · TP opposite lines · backtest 60d max2/day: 29.9% wins, +30.2R · signal updates every 15 min",
    tfs:["15m"],weights:{"15m":1},atrTf:"15m",zoneTf:"15m",slMult:1,tpMult:3,chartIv:"15",aScore:60,needAlign:1},
  runner:{name:"🏃 Trend Runner 3R",desc:"1h/4h trend runner · pullback entry at EMA zone · SL 1.5×ATR(1h) · TP 4.5×ATR = 3R · breakeven at 1R · max 2 trades/day · no entry before red-folder news",
    tfs:["15m","1h","4h"],weights:{"15m":0.15,"1h":0.35,"4h":0.4},atrTf:"1h",zoneTf:"1h",slMult:1.5,tpMult:4.5,chartIv:"60",aScore:65,needAlign:3}};
 let SMC=null;let MAGIC=null;let STRUCT=null;
-let ACTIVE_STRATEGIES=["smc","trend","bos"];let STRAT_ON={smc:true,trend:true,bos:true};
-async function loadStratSettings(){try{const rows=await sbFetch("/rest/v1/app_settings?select=*&id=eq.1");if(rows&&rows[0]){STRAT_ON={smc:rows[0].smc!==false,trend:rows[0].trend!==false,bos:rows[0].bos!==false};ACTIVE_STRATEGIES=["smc","trend","bos"].filter(id=>STRAT_ON[id]);if(!STRAT_ON[strategy]&&ACTIVE_STRATEGIES.length)strategy=ACTIVE_STRATEGIES[0];renderStratToggles();}}catch(e){}}
+let ACTIVE_STRATEGIES=["smc","trend"];let STRAT_ON={smc:true,trend:true,bos:true};
+async function loadStratSettings(){try{const rows=await sbFetch("/rest/v1/app_settings?select=*&id=eq.1");if(rows&&rows[0]){STRAT_ON={smc:rows[0].smc!==false,trend:rows[0].trend!==false,bos:rows[0].bos!==false};ACTIVE_STRATEGIES=["smc","trend"].filter(id=>STRAT_ON[id]);if(!STRAT_ON[strategy]&&ACTIVE_STRATEGIES.length)strategy=ACTIVE_STRATEGIES[0];renderStratToggles();}}catch(e){}}
 async function adminToggleStrat(id){if(!PROFILE||!PROFILE.is_admin)return;const next=!STRAT_ON[id];if(!confirm((next?"Enable ":"Disable ")+id.toUpperCase()+" for ALL subscribers?"))return;
  try{await sbFetch("/rest/v1/app_settings?id=eq.1",{method:"PATCH",body:JSON.stringify({[id]:next})});await loadStratSettings();alert(id.toUpperCase()+(next?" enabled ✅":" disabled ⛔")+" for all subscribers");}catch(e){alert(e.message);}}
 function renderStratToggles(){const el=document.getElementById("stratToggles");if(!el)return;
@@ -254,7 +254,7 @@ function bosConsolidation(candles,i){
 }
 function bosCompute(candles,pip){
   pip=pip||0.10;
-  const P=5, SL=30*pip, TP=100*pip; // 30 / 100 pips (Gold pip 0.10, US100 1.0, S&P 0.10)
+  const P=5, SL=30*pip, TP=60*pip; // 30 / 100 pips (Gold pip 0.10, US100 1.0, S&P 0.10)
   let trend=0,lastHigh=null,lastLow=null,activeTop=null,activeBtm=null;
   let topBroken=true,btmBroken=true,setup=null;
   const n=candles.length;
@@ -444,13 +444,13 @@ function planInner(m,stratId){
     const dir=sig?sig.dir:(m.price>=(r15?r15.e21:m.price)?"LONG":"SHORT");
     const entry=sig?sig.entry:m.price;
     const sl=sig?sig.sl:(dir==="SHORT"?m.price+r15.atr:m.price-r15.atr);
-    const tp=sig?sig.tp:(dir==="SHORT"?m.price-3*r15.atr:m.price+3*r15.atr);
+    const tp=sig?(sig.entry+(dir==="SHORT"?-1:1)*2*Math.abs(sig.entry-sig.sl)):(dir==="SHORT"?m.price-2*r15.atr:m.price+2*r15.atr);
     const riskDist=Math.abs(entry-sl);
     const valid=sig&&riskDist&&(dir==="LONG"?(m.price>sl&&m.price<tp):(m.price<sl&&m.price>tp));
     const grade=(fresh&&valid)?"A":sig?"B":"C";
     return {dir,aligned:grade==="A"?1:0,grade,entry,sl,tp,size:riskDist?1/riskDist:0,riskDist,tpDist:Math.abs(tp-entry),
       tf:{iv:m.id==="gold"?"60":"15",label:st.name+(sig?" · sweep "+fmt(sig.sweep_level,0)+(sig.fvg_bottom?" · FVG "+fmt(sig.fvg_bottom,0)+"–"+fmt(sig.fvg_top,0)+" · entry at midpoint":""):" · waiting for sweep+BOS+FVG")+" · chart "+(m.id==="gold"?"1h":"15m")},
-      atr:r15.atr,score:grade==="A"?(dir==="SHORT"?-70:70):0,reads:[r15],strategy:stratId,rr:3,slMult:1,tpMult:3,atrTf:"15m",totalTf:1,beR:999,partialR:1.5};
+      atr:r15.atr,score:grade==="A"?(dir==="SHORT"?-70:70):0,reads:[r15],strategy:stratId,rr:2,slMult:1,tpMult:2,atrTf:"15m",totalTf:1,beR:999,partialR:1.5};
   }
   if(stratId==="bos"){
     const r1=m.reads.find(r=>r.label==="1m");
@@ -505,7 +505,7 @@ function planInner(m,stratId){
     const score=(dir==="SHORT"?-1:1)*(grade==="C"?0:aligned*15+(sig&&sig.status==="armed"?10:0));
     return {dir,aligned,grade,entry,sl,tp,size:riskDist?1/riskDist:0,riskDist,tpDist:Math.abs(tp-entry),
       tf:{iv:"1",label:st.name+" · "+stateTxt+" · bias "+aligned+"/5 · feed "+(feedAge==null?"—":feedAge+"s ago")+" · chart 1m"},
-      atr:r1?r1.atr:0,score,reads:biasReads,strategy:stratId,rr:100/slPipsEff,slMult:slPipsEff,tpMult:100,atrTf:"1m",totalTf:5,
+      atr:r1?r1.atr:0,score,reads:biasReads,strategy:stratId,rr:60/slPipsEff,slMult:slPipsEff,tpMult:60,atrTf:"1m",totalTf:5,
       beR:55/slPipsEff,bePips:55,partials:[{pips:40,pct:40,r:40/slPipsEff},{pips:60,pct:30,r:60/slPipsEff}],maxDay:5,zoneTime:sig?sig.zoneTime:null,tap:sig?sig.tap:1,taps:sig?sig.taps:0,entryHalf,
       slLabel:slPipsEff+" pips",tpLabel:"100 pips"};
   }
@@ -517,13 +517,13 @@ function planInner(m,stratId){
     const dir=sig?sig.dir:"LONG";
     const entry=sig?sig.entry:m.price;
     const sl=sig?sig.sl:m.price-r15.atr;
-    const tp=sig?sig.tp:m.price+3*r15.atr;
+    const tp=sig?(sig.entry+2*Math.abs(sig.entry-sig.sl)):m.price+2*r15.atr;
     const riskDist=Math.abs(entry-sl);
     const near=sig&&riskDist&&Math.abs(m.price-entry)<=0.5*riskDist;
     const grade=(fresh&&near)?"A":sig?"B":"C";
     return {dir,aligned:grade==="A"?1:0,grade,entry,sl,tp,size:riskDist?1/riskDist:0,riskDist,tpDist:Math.abs(tp-entry),
       tf:{iv:"15",label:st.name+(zones?" · sell lines "+fmt(zones.top[0],0)+"–"+fmt(zones.top[1],0)+" · buy lines "+fmt(zones.bottom[0],0)+"–"+fmt(zones.bottom[1],0):" · waiting for lines")+" · chart 15m"},
-      atr:r15.atr,score:grade==="A"?(dir==="SHORT"?-70:70):0,reads:[r15],strategy:stratId,rr:sig?sig.rr:3,slMult:1,tpMult:3,atrTf:"15m",totalTf:1};
+      atr:r15.atr,score:grade==="A"?(dir==="SHORT"?-70:70):0,reads:[r15],strategy:stratId,rr:sig?sig.rr:2,slMult:1,tpMult:2,atrTf:"15m",totalTf:1};
   }
   if(stratId==="indexvwap"){
     const r5=m.reads.find(r=>r.label==="5m"), r15=m.reads.find(r=>r.label==="15m");
@@ -934,13 +934,17 @@ function dedupeTrades(list){
   return [...seen.values()];
 }
 function openTradesHtml(){
-  const trades=dedupeTrades(getTrades());
+  // Server-only: same open trades mobile/PC/all subscribers (Shammas 2026-12-24)
+  const trades=dedupeTrades((window.__allServerTrades||[]).map(t=>({...t,
+    market:({GC:"gold",NQ:"us100",ES:"spx"})[t.market]||t.market,
+    status:t.status==="open"?"running":t.status,
+    resultR:t.resultR!=null?t.resultR:(t.r!=null?t.r:undefined)})));
   const runningAll=trades.filter(t=>(t.status==="running"||t.status==="pending")&&MARKETS.some(m=>m.id===t.market));
   const running=runningAll.filter(t=>ACTIVE_STRATEGIES.includes(t.strategy||"trend"));
   const legacyOpen=runningAll.filter(t=>!ACTIVE_STRATEGIES.includes(t.strategy||"trend"));
   const dayStart=new Date();dayStart.setHours(0,0,0,0);
   const today=trades.filter(t=>t.closedAt&&t.closedAt>=dayStart.getTime());
-  const tw=today.filter(t=>t.status==="win").length,tl=today.filter(t=>t.status==="loss").length,tb=today.filter(t=>t.status==="be").length;
+  const tw=today.filter(t=>t.status==="win"||t.result==="win").length,tl=today.filter(t=>t.status==="loss"||t.result==="loss").length,tb=today.filter(t=>t.status==="be"||t.result==="breakeven").length;
   const tNet=today.reduce((a,t)=>a+(t.resultR||0)*(t.riskMult||1),0);
   let html='<div style="margin:16px 0 4px;font-weight:700">Open trades'+(running.length?" ("+running.length+")":"")+'</div>';
   html+='<div class="muted" style="margin:0 0 8px">Today: <b style="color:var(--green)">'+tw+'W</b> · <b style="color:var(--red)">'+tl+'L</b> · <b style="color:var(--gold)">'+tb+'BE</b> · Net '+(tNet>=0?"+":"")+tNet.toFixed(2)+'R</div>';
@@ -1154,7 +1158,7 @@ function render(){
   const pl=renderSignal(m); tickCounter(); tickSessions();
   if(pl.tf.iv!==chartIv){chartIv=pl.tf.iv;chart();}
   document.getElementById("bots").innerHTML=MARKETS.map(x=>{const d=DATA[x.id];return `
-   <div class="card"><h3>${x.bot}</h3><p class="muted">${x.name} (${x.label}) · 1% risk/trade · SL 1.5×ATR · TP 2.5×ATR · max 2 trades/day</p>
+   <div class="card"><h3>${x.bot}</h3><p class="muted">${x.name} (${x.label}) · 1% risk/trade · SL 1.5×ATR · TP 3×ATR (1:2) · max 2 trades/day</p>
    <div class="sig ${d?d.signal.toLowerCase():"watch"}">${d?d.signal+" "+(d.score>0?"+":"")+d.score:"—"}</div></div>`}).join("");
   let paper=JSON.parse(localStorage.getItem("mmb-paper-v2")||'{"balance":100,"note":"Starting paper balance $100 · 1% risk = $1 per trade"}');
   const closedNet=getTrades().filter(t=>t.closedAt).reduce((a,t)=>a+(t.resultR||0)*(t.riskMult||1),0);

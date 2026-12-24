@@ -36,7 +36,7 @@ function bosConsolidation(candles,i){
 }
 function bosCompute(candles,pip){
   pip=pip||0.10;
-  const P=5, SL=30*pip, TP=100*pip; // 30 / 100 pips (Gold pip 0.10, US100 1.0, S&P 0.10)
+  const P=5, SL=30*pip, TP=60*pip; // 30 / 100 pips (Gold pip 0.10, US100 1.0, S&P 0.10)
   let trend=0,lastHigh=null,lastLow=null,activeTop=null,activeBtm=null;
   let topBroken=true,btmBroken=true,setup=null;
   const n=candles.length;
@@ -231,12 +231,12 @@ Deno.serve(async(req)=>{
    if(sig.zonePips>40&&sig.zonePips<=60&&!wideAplus){
     entryHalf=true;entry=(sig.zoneTop+sig.zoneBot)/2;slPips=40;
     sl=sig.dir==="SHORT"?entry+40*m.pip:entry-40*m.pip;
-    tp=sig.dir==="SHORT"?entry-100*m.pip:entry+100*m.pip;
+    tp=sig.dir==="SHORT"?entry-60*m.pip:entry+60*m.pip;
    }
    const grade=aligned>=3?(((sig.tap===1&&sig.zonePips<40)||wideAplus)?"A+":"A"):"B";
    const risk=Math.abs(entry-sl);
    plans.push(withBias({strategy:"bos",name:"⚡ SMSFX BOS 1m",dir:sig.dir,grade,entry,sl,tp,
-    size:risk?1/risk:0,rr:100/slPips,beR:55/slPips,bePips:55,aligned,totalTf:5,
+    size:risk?1/risk:0,rr:60/slPips,beR:55/slPips,bePips:55,aligned,totalTf:5,
     score:(sig.dir==="SHORT"?-1:1)*(aligned*15+10),zoneTime:sig.zoneTime,tap:sig.tap,entryHalf,maxDay:5},reads));
   }
   // SMC from smc.json
@@ -246,7 +246,7 @@ Deno.serve(async(req)=>{
    const risk=Math.abs(s.entry-s.sl);
    const valid=risk&&(s.dir==="LONG"?(price>s.sl&&price<s.tp):(price<s.sl&&price>s.tp));
    if(fresh&&valid)plans.push(withBias({strategy:"smc",name:"🧠 SMC Sweep + FVG 3R",dir:s.dir,grade:"A",
-    entry:s.entry,sl:s.sl,tp:s.tp,size:risk?1/risk:0,rr:3,beR:1,aligned:1,totalTf:1,
+    entry:s.entry,sl:s.sl,tp:s.entry+(s.dir==="SHORT"?-1:1)*2*Math.abs(s.entry-s.sl),size:risk?1/risk:0,rr:2,beR:1,aligned:1,totalTf:1,
     score:s.dir==="SHORT"?-70:70,zoneTime:null,tap:null},reads));
   }
   // Trend 15m/1h/4h, entry at live price, ATR(1h) SL/TP
@@ -259,10 +259,10 @@ Deno.serve(async(req)=>{
    const grade=(Math.abs(score)>=75&&aligned>=3)?"A+":(Math.abs(score)>=65&&aligned>=3)?"A":"B";
    const atr=reads.find((r:any)=>r.label==="1h")?.atr||0;
    if(grade!=="B"&&atr){
-    const entry=price,sl=dir==="SHORT"?entry+1.5*atr:entry-1.5*atr,tp=dir==="SHORT"?entry-2.5*atr:entry+2.5*atr;
+    const entry=price,sl=dir==="SHORT"?entry+1.5*atr:entry-1.5*atr,tp=dir==="SHORT"?entry-3*atr:entry+3*atr;
     const risk=Math.abs(entry-sl);
     plans.push(withBias({strategy:"trend",name:"📈 Trend A/A+",dir,grade,entry,sl,tp,
-     size:risk?1/risk:0,rr:2.5/1.5,beR:1,aligned,totalTf:3,score,zoneTime:null,tap:null},reads));
+     size:risk?1/risk:0,rr:2,beR:1,aligned,totalTf:3,score,zoneTime:null,tap:null},reads));
    }
   }
 
@@ -270,8 +270,8 @@ Deno.serve(async(req)=>{
   summary[m.id]={price,candles:candles.length,plans:plans.map((p:any)=>p.strategy+":"+p.grade+p.dir)};
   for(const pl of plans){
    if(pl.grade!=="A"&&pl.grade!=="A+")continue;
-   await setupAlert(m,pl,pl.name);
-   if(pl.strategy==="bos")continue; // BOS alert only, no paper trade (Shammas 2026-12-24)
+   if(pl.strategy==="bos")continue;
+   await setupAlert(m,pl,pl.name); // BOS removed for now, add later polished (Shammas 2026-12-24)
    const open=trades.find((t:any)=>t.market===m.id&&t.strategy===pl.strategy&&(t.status==="pending"||t.status==="running"));
    if(open)continue;
    if(pl.strategy==="bos"&&bosToday+created.filter(x=>x.includes("-bos-")).length>=5)continue;
