@@ -246,7 +246,7 @@ Deno.serve(async(req)=>{
    const risk=Math.abs(s.entry-s.sl);
    const valid=risk&&(s.dir==="LONG"?(price>s.sl&&price<s.tp):(price<s.sl&&price>s.tp));
    if(fresh&&valid)plans.push(withBias({strategy:"smc",name:"🧠 SMC Sweep + FVG 3R",dir:s.dir,grade:"A",
-    entry:s.entry,sl:s.sl,tp:s.entry+(s.dir==="SHORT"?-1:1)*2*Math.abs(s.entry-s.sl),size:risk?1/risk:0,rr:2,beR:1,aligned:1,totalTf:1,
+    entry:s.entry,sl:s.sl,tp:s.entry+(s.dir==="SHORT"?-1:1)*3*Math.abs(s.entry-s.sl),size:risk?1/risk:0,rr:3,beR:1,aligned:1,totalTf:1,
     score:s.dir==="SHORT"?-70:70,zoneTime:null,tap:null},reads));
   }
   // Trend 15m/1h/4h, entry at live price, ATR(1h) SL/TP
