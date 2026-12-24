@@ -1254,7 +1254,7 @@ async function openJournal(){
  try{const rows=await sbFetch("/rest/v1/server_trades?select=data&order=updated_at.desc&limit=1000");
   src=rows.map(r=>r.data).filter(Boolean).map(t=>{const res=t.result||t.status;
    t._w=res==="win";t._l=res==="loss";t._b=res==="be"||res==="breakeven";
-   t._r=(t._b&&t.partialTaken)?0.5*(t.partialR||1.5):(t.resultR!=null?t.resultR:(t.r!=null?t.r:0));return t;});
+   t._r=(t._b&&(t.partialTaken||t.partialDone||t.be))?0.5*(t.partialR||1.5):(t.resultR!=null?t.resultR:(t.r!=null?t.r:0));return t;});
   window.__allServerTrades=src;}catch(e){}
  const all=src.slice().sort((a,b)=>((b.closedAt||b.openedAt||0)-(a.closedAt||a.openedAt||0)));
  const qd=ts=>ts?new Date(ts).toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"}):"";
@@ -1265,10 +1265,10 @@ async function openJournal(){
  const closed=list.filter(t=>t._w||t._l||t._b);
  const w=closed.filter(t=>t._w).length,l=closed.filter(t=>t._l).length,b=closed.filter(t=>t._b).length;
  const tot=closed.reduce((a,x)=>a+(x._r||0)*(x.riskMult||1),0);
- const pipsOf=t=>{const r=(t._b&&t.partialTaken)?0.5*(t.partialR||1.5):(t.resultR!=null?t.resultR:t.r);if(r==null)return 0;
+ const pipsOf=t=>{const r=(t._b&&(t.partialTaken||t.partialDone||t.be))?0.5*(t.partialR||1.5):(t.resultR!=null?t.resultR:t.r);if(r==null)return 0;
   const risk=Math.abs(t.entry-t.sl);const pip=t.market==="gold"?0.1:1;return r*risk/pip;};
  const totPips=closed.reduce((a,x)=>a+pipsOf(x),0);
- const rows=list.map(t=>{const res=t.result||t.status;const r=(t._b&&t.partialTaken)?0.5*(t.partialR||1.5):(t.resultR!=null?t.resultR:t.r);
+ const rows=list.map(t=>{const res=t.result||t.status;const r=(t._b&&(t.partialTaken||t.partialDone||t.be))?0.5*(t.partialR||1.5):(t.resultR!=null?t.resultR:t.r);
   const col=res==="win"?"#22c55e":res==="loss"?"#ef4444":(res==="expired"||res==="be"||res==="breakeven")?"#eab308":"#888";
   const bg=res==="win"?"rgba(34,197,94,.12)":res==="loss"?"rgba(239,68,68,.12)":(res==="expired"||res==="be"||res==="breakeven")?"rgba(234,179,8,.12)":"transparent";
   const icon=res==="win"?"✅":res==="loss"?"🛑":res==="expired"?"⌛":(res==="be"||res==="breakeven")?"🛡️":"▶";
