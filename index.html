@@ -767,13 +767,19 @@ function updateTrades(){
 
 
 function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)return;const trades=getTrades();
- const names={smc:"🧠 SMC Sweep + FVG",trend:"📈 Trend A/A+",bos:"⚡ SMSFX BOS 1m"};
- el.innerHTML=["smc","trend","bos"].map(id=>{const t=trades.filter(x=>(x.strategy||"trend")===id);
+ const names={smc:["🧠","SMC","Sweep + FVG"],trend:["📈","Trend","A/A+"],bos:["⚡","BOS","SMSFX 1m"]};
+ el.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">'
+ +["smc","trend","bos"].map(id=>{const t=trades.filter(x=>(x.strategy||"trend")===id);
   const w=t.filter(x=>x.status==="win").length,l=t.filter(x=>x.status==="loss").length,b=t.filter(x=>x.status==="be").length;
   const run=t.filter(x=>x.status==="running").length,pen=t.filter(x=>x.status==="pending").length,exp=t.filter(x=>x.status==="expired").length,cl=t.filter(x=>x.status==="closed").length;
   const nr=t.reduce((a,x)=>a+(x.resultR||0)*(x.riskMult||1),0);
-  return `<div style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line,#333);flex-wrap:wrap"><b>${names[id]}</b><span>✅ ${w}W · ❌ ${l}L · 🟡 ${b}BE · <b style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</b><br><small class="muted">Running ${run} · Pending ${pen} · Expired ${exp}${cl?" · Closed* "+cl:""}</small></span></div>`;}).join("")
-  +'<p class="muted" style="margin:8px 0 0">Server trades — same for all subscribers. *Closed = finished without W/L/BE result.</p>';}
+  const cell=(v,lab,c)=>`<div style="text-align:center"><div style="font-size:22px;font-weight:800;color:${c}">${v}</div><div class="muted" style="font-size:11px">${lab}</div></div>`;
+  return `<div style="background:rgba(255,255,255,.04);border:1px solid var(--line,#333);border-radius:14px;padding:12px">
+   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b>${names[id][0]} ${names[id][1]}</b><small class="muted">${names[id][2]}</small></div>
+   <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">${cell(w,"WINS","var(--green)")}${cell(l,"LOSSES","var(--red)")}${cell(b,"BE","#eab308")}</div>
+   <div style="text-align:center;margin-top:10px;padding-top:8px;border-top:1px solid var(--line,#333)"><b style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</b> <small class="muted">total</small></div>
+   <div class="muted" style="text-align:center;font-size:11px;margin-top:6px">▶ ${run} running · ⏳ ${pen} pending · ⌛ ${exp} expired${cl?" · "+cl+" closed*":""}</div></div>`;}).join("")
+ +'</div><p class="muted" style="margin:8px 0 0;font-size:12px">Server trades — same for all subscribers. *Closed = finished without W/L/BE result.</p>';}
 setInterval(renderWlbe,60000);setTimeout(renderWlbe,3000);
 async function phoneNotify(title,body){if(localStorage.getItem("mmb-notify")==="off")return;try{playAlertSound();
  if(!window.Notification||Notification.permission!=="granted")return;
