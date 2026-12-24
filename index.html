@@ -1233,8 +1233,15 @@ function chart(){
 }
 function selectMarket(id){current=id;render();chart();loadBotActivity();}
 
-function openJournal(){
- const all=(window.__allServerTrades||[]).slice().sort((a,b)=>((b.closedAt||b.openedAt||0)-(a.closedAt||a.openedAt||0)));
+function closeJournal(){const m=document.getElementById("journalModal");if(m)m.remove();window.scrollTo(0,0);}
+async function openJournal(){
+ let src=window.__allServerTrades||[];
+ try{const rows=await sbFetch("/rest/v1/server_trades?select=data&order=updated_at.desc&limit=1000");
+  src=rows.map(r=>r.data).filter(Boolean).map(t=>{const res=t.result||t.status;
+   t._w=res==="win";t._l=res==="loss";t._b=res==="be"||res==="breakeven";
+   t._r=(t.resultR!=null?t.resultR:(t.r!=null?t.r:0));return t;});
+  window.__allServerTrades=src;}catch(e){}
+ const all=src.slice().sort((a,b)=>((b.closedAt||b.openedAt||0)-(a.closedAt||a.openedAt||0)));
  const qd=ts=>ts?new Date(ts).toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"}):"";
  const dates=[...new Set(all.map(t=>qd(t.closedAt||t.openedAt)).filter(Boolean))];
  const sel=window.__journalDate||"all";
@@ -1254,17 +1261,17 @@ function openJournal(){
    <div class="muted">Opened ${when(t.openedAt)} · Closed ${when(t.closedAt)} Qatar</div></div>`}).join("");
  let m=document.getElementById("journalModal");
  if(!m){m=document.createElement("div");m.id="journalModal";
-  m.style.cssText="position:fixed;inset:0;background:var(--bg,#0b120e);z-index:9999;overflow:auto;padding:18px";
+  m.style.cssText="position:fixed;inset:0;background:var(--bg,#0b120e);z-index:9999;overflow:auto;padding:14px;box-sizing:border-box;width:100%";
   m.onclick=e=>{if(e.target===m)m.style.display="none"};document.body.appendChild(m);}
  m.innerHTML=`<div style="background:var(--bg,#0b120e);color:var(--text,#fff);max-width:900px;width:100%;margin:0 auto;border-radius:16px;padding:18px">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:18px">📓 Trade Journal</b>
   <span><select onchange="window.__journalDate=this.value;openJournal()" style="padding:6px;border-radius:8px">
    <option value="all" ${sel==="all"?"selected":""}>All dates</option>
    ${dates.map(d=>`<option value="${d}" ${sel===d?"selected":""}>${d}</option>`).join("")}</select>
-  <button onclick="document.getElementById('journalModal').style.display='none'">← Back</button></span></div>
+  <button onclick="closeJournal()" style="padding:10px 18px;border-radius:999px;font-weight:700;cursor:pointer">← Back</button></span></div>
   <p class="muted">${w}W · ${l}L · ${b}BE · ${tot>=0?"+":""}${tot.toFixed(2)}R · ${list.length} trades · <span style="color:#22c55e">■ Win</span> <span style="color:#ef4444">■ Loss</span> <span style="color:#eab308">■ Expired/BE</span></p>
   ${rows||'<p class="muted">No trades for this date.</p>'}</div>`;
- m.style.display="flex";
+ m.style.display="block";
 }
 function manualRefresh(){
   const b=document.getElementById("refreshBtn");
