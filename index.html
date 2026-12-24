@@ -98,7 +98,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 <section class="card" style="display:none"><h2>Trade status &amp; results</h2>
 <div class="tabs" id="periodTabs"></div>
 <div id="results">Loading…</div></section>
-<section class="card" id="wlbeCard" style="margin-bottom:18px"><h2>📊 W / L / BE by strategy</h2><div id="wlbeBody">Loading…</div></section>
+<section class="card" id="wlbeCard" style="margin-bottom:18px"><h2>📊 W / L / BE by strategy · Today</h2><div id="wlbeBody">Loading…</div></section>
 <section class="card" id="botActivity" style="margin-top:18px"><h2>🤖 Your control room · Watch every trade, live</h2><div style="background:#04150c;border-radius:16px;padding:12px;margin:8px 0"><h3 style="color:#7CFC90;margin:4px">📡 RADAR <span style="color:#22c55e">● LIVE</span></h3><canvas id="mmRadar" width="1280" height="1040" style="width:100%"></canvas><div id="mmRadarCap" style="color:#a7f3d0;text-align:center">Gold · US100 · S&P 500</div></div><div id="botActivityBody" style="display:none">Loading bot activity…</div></section>
 
 <div style="display:none"><h2>Pick your bot</h2><div class="grid" id="bots"></div></div>
@@ -782,7 +782,10 @@ function updateTrades(){
 
 
 async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)return;
- let trades=[];try{const rows=await sbFetch("/rest/v1/server_trades?select=data&order=updated_at.desc&limit=1000");trades=rows.map(r=>r.data).filter(Boolean);}catch(e){el.innerHTML="Login to see server stats";return;}
+ let trades=[];try{const rows=await sbFetch("/rest/v1/server_trades?select=data&order=updated_at.desc&limit=1000");trades=rows.map(r=>r.data).filter(Boolean);
+  const todayQ=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"});
+  const isToday=ts=>ts&&new Date(ts).toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"})===todayQ;
+  trades=trades.filter(t=>["running","pending"].includes(t.status)||isToday(t.closedAt||t.updatedAt||t.openedAt));}catch(e){el.innerHTML="Login to see server stats";return;}
  const names={smc:["🧠","SMC","Sweep + FVG"],trend:["📈","Trend","A/A+"],bos:["⚡","BOS","SMSFX 1m"]};
  el.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">'
  +["smc","trend","bos"].map(id=>{const t=trades.filter(x=>(x.strategy||"trend")===id);
