@@ -816,7 +816,7 @@ async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)
   const nowQ=qd(Date.now());const closed=all.filter(t=>t.strategy!=="bos"&&(t._w||t._l||t._b)&&(t.closedAt||t.openedAt)&&qd(t.closedAt||t.openedAt)>="2026-12-24");
   const sum=f=>closed.filter(f).reduce((a,x)=>a+(x._r||0)*(x.riskMult||1),0);
   const daily=sum(t=>qd(t.closedAt||t.openedAt)===nowQ);
-  const weekly=sum(t=>Date.now()-(t.closedAt||t.openedAt)<7*864e5);
+  const weekly=sum(t=>qd(t.closedAt||t.openedAt)>=qd(Date.now()-6*864e5));
   const monthly=sum(t=>qd(t.closedAt||t.openedAt).slice(0,7)===nowQ.slice(0,7));
   const row=(lab,v)=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line,#333)"><span class="muted">${lab}</span><b style="color:${v>=0?"var(--green)":"var(--red)"}">${v>=0?"+":""}${v.toFixed(2)}R</b></div>`;
   return `<div style="grid-column:1/-1;background:rgba(255,255,255,.04);border:1px solid var(--line,#333);border-radius:14px;padding:12px">
