@@ -781,7 +781,8 @@ function updateTrades(){
 }
 
 
-function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)return;const trades=getTrades();
+async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)return;
+ let trades=[];try{const rows=await sbFetch("/rest/v1/server_trades?select=data&order=updated_at.desc&limit=1000");trades=rows.map(r=>r.data).filter(Boolean);}catch(e){el.innerHTML="Login to see server stats";return;}
  const names={smc:["🧠","SMC","Sweep + FVG"],trend:["📈","Trend","A/A+"],bos:["⚡","BOS","SMSFX 1m"]};
  el.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">'
  +["smc","trend","bos"].map(id=>{const t=trades.filter(x=>(x.strategy||"trend")===id);
