@@ -947,7 +947,6 @@ function openTradesHtml(){
   const tw=today.filter(t=>t.status==="win"||t.result==="win").length,tl=today.filter(t=>t.status==="loss"||t.result==="loss").length,tb=today.filter(t=>t.status==="be"||t.result==="breakeven").length;
   const tNet=today.reduce((a,t)=>a+(t.resultR||0)*(t.riskMult||1),0);
   let html='<div style="margin:16px 0 4px;font-weight:700">Open trades'+(running.length?" ("+running.length+")":"")+'</div>';
-  html+='<div class="muted" style="margin:0 0 8px">Today: <b style="color:var(--green)">'+tw+'W</b> · <b style="color:var(--red)">'+tl+'L</b> · <b style="color:var(--gold)">'+tb+'BE</b> · Net '+(tNet>=0?"+":"")+tNet.toFixed(2)+'R</div>';
   html+=running.length?running.map(t=>{const d=DATA[t.market];
     const r=d&&t.status==="running"?tradeR(t,d.price):0;
     const pctBar=Math.max(0,Math.min(100,(r+1)/((t.rr||1.67)+1)*100));
