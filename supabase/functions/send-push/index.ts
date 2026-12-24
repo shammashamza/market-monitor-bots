@@ -102,7 +102,7 @@ function tradeEvent(rec: any, old: any): { key: string; title: string; body: str
   const t = rec?.data; if (!t?.id) return null;
   const o = old?.data;
   const name = t.market === "gold" ? "Gold" : t.market === "us100" ? "US100" : "S&P 500";
-  const strat = t.strategy === "bos" ? "⚡ SMSFX BOS 1m" : t.strategy === "smc" ? "🧠 SMC Sweep + FVG 3R" : "📈 Trend A/A+";
+  const strat = t.strategy === "bos" ? "⚡ SMSFX BOS 1m" : t.strategy === "smc" ? "🧠 SMC Sweep + FVG 3R" : t.strategy === "topg" ? "🎯 TopG TJL/QML A+ (Gold)" : "📈 Trend A/A+";
   const card = (note: string) =>
     `${name} ${t.dir === "LONG" ? "🟢 LONG" : "🔴 SHORT"} · Grade ${t.grade || "A"}\n` +
     `${strat} · ${(t.rr || 1.67).toFixed(2)}R target\n` +
@@ -115,7 +115,7 @@ function tradeEvent(rec: any, old: any): { key: string; title: string; body: str
     return { key: `${t.id}:be`, title: `🛡️ ${t.bePips ? "+" + t.bePips + " PIPS" : "1:1"} — MOVE TO BREAKEVEN`,
       body: card(`Price reached ${t.bePips ? "+" + t.bePips + " pips" : "+1R"}. Move stop-loss to entry ${fmt(t.entry)} — trade is now risk-free.`) };
   if (t.status === "win" && o?.status !== "win")
-    return { key: `${t.id}:win`, title: t.strategy === "bos" ? "🎯 FULL TP +100 PIPS" : `✅ TRADE WIN +${(t.rr || 1.67).toFixed(2)}R`,
+    return { key: `${t.id}:win`, title: t.strategy === "bos" ? "🎯 FULL TP +100 PIPS" : `✅ TRADE WIN +${(t.resultR ?? t.rr ?? 1.67).toFixed(2)}R`,
       body: card("Take-profit reached.") };
   if (t.status === "loss" && o?.status !== "loss")
     return { key: `${t.id}:loss`, title: "❌ TRADE LOSS -1R", body: card("Stop-loss reached.") };
