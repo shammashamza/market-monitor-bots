@@ -118,7 +118,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 <b>2. Decide</b> — enters only when the confidence score clears ±45 and the setup grades A or A+. No signal, no trade.<br>
 <b>3. Protect</b> — stop-loss 1.5×ATR, take-profit 2.5×ATR (1.67 reward:risk), position sized to risk 1% per trade, max 2 trades a day per market.</p></section>
 
-<section class="card" id="adminPanel" style="display:none;margin:14px 0"><h2>👑 Admin — Subscribers</h2><div id="adminList">Loading…</div></section>
+<section class="card" id="adminPanel" style="display:none;margin:14px 0"><h2>👑 Admin — Subscribers</h2><div id="stratToggles"></div><div id="adminList">Loading…</div></section>
 <footer>
 <b>Risk disclaimer:</b> Trading Gold, indices and CFDs carries a high risk of loss and you may lose part or all of your capital. No bot can guarantee profit; past or paper performance does not guarantee future results. This site is an educational market monitor with paper trading only — not financial advice, and it never asks for your broker password or API keys. Live prices: OANDA XAU/USD and US100 via TradingView.
 </footer>
@@ -217,7 +217,16 @@ const STRATEGIES={
  runner:{name:"🏃 Trend Runner 3R",desc:"1h/4h trend runner · pullback entry at EMA zone · SL 1.5×ATR(1h) · TP 4.5×ATR = 3R · breakeven at 1R · max 2 trades/day · no entry before red-folder news",
    tfs:["15m","1h","4h"],weights:{"15m":0.15,"1h":0.35,"4h":0.4},atrTf:"1h",zoneTf:"1h",slMult:1.5,tpMult:4.5,chartIv:"60",aScore:65,needAlign:3}};
 let SMC=null;let MAGIC=null;let STRUCT=null;
-const ACTIVE_STRATEGIES=["smc","trend","bos"];
+let ACTIVE_STRATEGIES=["smc","trend","bos"];let STRAT_ON={smc:true,trend:true,bos:true};
+async function loadStratSettings(){try{const rows=await sbFetch("/rest/v1/app_settings?select=*&id=eq.1");if(rows&&rows[0]){STRAT_ON={smc:rows[0].smc!==false,trend:rows[0].trend!==false,bos:rows[0].bos!==false};ACTIVE_STRATEGIES=["smc","trend","bos"].filter(id=>STRAT_ON[id]);if(!STRAT_ON[strategy]&&ACTIVE_STRATEGIES.length)strategy=ACTIVE_STRATEGIES[0];renderStratToggles();}}catch(e){}}
+async function adminToggleStrat(id){if(!PROFILE||!PROFILE.is_admin)return;const next=!STRAT_ON[id];if(!confirm((next?"Enable ":"Disable ")+id.toUpperCase()+" for ALL subscribers?"))return;
+ try{await sbFetch("/rest/v1/app_settings?id=eq.1",{method:"PATCH",body:JSON.stringify({[id]:next})});await loadStratSettings();alert(id.toUpperCase()+(next?" enabled ✅":" disabled ⛔")+" for all subscribers");}catch(e){alert(e.message);}}
+function renderStratToggles(){const el=document.getElementById("stratToggles");if(!el)return;
+ const names={smc:"🧠 SMC Sweep + FVG",trend:"📈 Trend A/A+",bos:"⚡ SMSFX BOS 1m"};
+ el.innerHTML="<h3 style=\"margin:0 0 8px\">🎛️ Strategies (all subscribers)</h3>"+["smc","trend","bos"].map(id=>
+ `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line,#333)"><b>${names[id]}</b><button onclick="adminToggleStrat('${id}')" style="background:${STRAT_ON[id]?"#14532d":"#7f1d1d"};color:#fff;border-radius:999px;padding:6px 16px">${STRAT_ON[id]?"✅ Enabled":"⛔ Disabled"}</button></div>`).join("")
+ +'<p class="muted" style="font-size:12px">Disabled = no new setups/trades/alerts for any active subscriber. Running trades finish at TP/SL.</p>';}
+setInterval(loadStratSettings,60000);setTimeout(loadStratSettings,4000);
 let strategy=localStorage.getItem("mmb-strategy-v3")||"smc"; // default strategy: SMC
 if(!ACTIVE_STRATEGIES.includes(strategy))strategy="smc";
 function setStrategy(id){strategy=id;localStorage.setItem("mmb-strategy-v3",id);refresh();}
@@ -1381,7 +1390,7 @@ async function uploadAvatar(input){const f=input.files[0];if(!f)return;const img
 function doLogout(){TOKEN="";PROFILE=null;localStorage.removeItem("mmb-token");location.reload();}
 let ADMIN_USERS=[];
 async function renderAdmin(){
-  document.getElementById("adminPanel").style.display="block";
+  document.getElementById("adminPanel").style.display="block";renderStratToggles();loadStratSettings();
   try{const data=await sbFetch("/rest/v1/profiles?select=*&order=created_at.desc");ADMIN_USERS=data;
   try{const known=JSON.parse(localStorage.getItem("mmb-known-users")||"null");
    if(known){data.filter(u=>!u.is_admin&&!known.includes(u.id)).forEach(u=>phoneNotify("🆕 New sign-up",u.email+" · "+u.plan+" trial started"));}

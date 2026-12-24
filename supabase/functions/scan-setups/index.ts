@@ -198,6 +198,8 @@ Deno.serve(async(req)=>{
  if(await newsBlocked())return new Response(JSON.stringify({skipped:"news window"}));
 
  const {data:rows}=await db.from("server_trades").select("*");
+ const {data:cfg}=await db.from("app_settings").select("*").eq("id",1).maybeSingle();
+ const STRAT_ON:any={smc:cfg?.smc!==false,trend:cfg?.trend!==false,bos:cfg?.bos!==false};
  const trades=(rows??[]).map((r:any)=>r.data).filter(Boolean);
  const dayStart=new Date();dayStart.setHours(0,0,0,0);
  const bosToday=trades.filter((t:any)=>t.strategy==="bos"&&(t.openedAt||0)>=dayStart.getTime()).length;
@@ -259,6 +261,7 @@ Deno.serve(async(req)=>{
    }
   }
 
+  for(let i=plans.length-1;i>=0;i--)if(!STRAT_ON[plans[i].strategy])plans.splice(i,1);
   summary[m.id]={price,candles:candles.length,plans:plans.map((p:any)=>p.strategy+":"+p.grade+p.dir)};
   for(const pl of plans){
    if(pl.grade!=="A"&&pl.grade!=="A+")continue;
