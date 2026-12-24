@@ -876,7 +876,7 @@ async function sendSetupPush(m,pl){
       +"\nPaper-trading signal only. No profit is guaranteed.";
     await fetch(SUPABASE_URL+"/functions/v1/send-push",{method:"POST",
       headers:{"apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"},
-      body:JSON.stringify({type:"setup",key:pl.strategy+"-"+m.id+"-"+pl.dir+"-"+new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"}),
+      body:JSON.stringify({type:"setup",key:pl.strategy+"-"+m.id+"-"+pl.grade+pl.dir+"-"+new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"}),
         title:"⭐ "+pl.grade+" SETUP",body})});
   }catch(e){}
 }
