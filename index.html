@@ -1249,6 +1249,9 @@ async function openJournal(){
  const closed=list.filter(t=>t._w||t._l||t._b);
  const w=closed.filter(t=>t._w).length,l=closed.filter(t=>t._l).length,b=closed.filter(t=>t._b).length;
  const tot=closed.reduce((a,x)=>a+(x._r||0)*(x.riskMult||1),0);
+ const pipsOf=t=>{const r=t.resultR!=null?t.resultR:t.r;if(r==null)return 0;
+  const risk=Math.abs(t.entry-t.sl);const pip=t.market==="gold"?0.1:1;return r*risk/pip;};
+ const totPips=closed.reduce((a,x)=>a+pipsOf(x),0);
  const rows=list.map(t=>{const res=t.result||t.status;const r=t.resultR!=null?t.resultR:t.r;
   const col=res==="win"?"#22c55e":res==="loss"?"#ef4444":(res==="expired"||res==="be"||res==="breakeven")?"#eab308":"#888";
   const bg=res==="win"?"rgba(34,197,94,.12)":res==="loss"?"rgba(239,68,68,.12)":(res==="expired"||res==="be"||res==="breakeven")?"rgba(234,179,8,.12)":"transparent";
@@ -1258,7 +1261,7 @@ async function openJournal(){
    <div class="kv" style="border:none;padding:0"><span><b>${icon} ${(t.market||"").toUpperCase()} ${t.dir||""}</b> · ${(STRATEGIES[t.strategy]||{}).name||t.strategy||""} · Grade ${t.grade||""}</span>
    <b style="color:${col}">${r!=null?((r>=0?"+":"")+(+r).toFixed(2)+"R"):res}</b></div>
    <div class="muted" style="margin:4px 0">Entry ${fmt(t.entry,2)} · SL ${fmt(t.sl,2)} · TP1 ${fmt(t.entry+(t.dir==="LONG"?1:-1)*Math.abs(t.entry-t.sl)*(t.partialR||1.5),2)} (+${t.partialR||1.5}R) · TP ${fmt(t.tp,2)}${t.partialDone?" · 50% partial +1.5R":""}${t.be?" · BE set":""}</div>
-   <div class="muted">Opened ${when(t.openedAt)} · Closed ${when(t.closedAt)} Qatar</div></div>`}).join("");
+   <div class="muted">${r!=null?((pipsOf(t)>=0?"+":"")+pipsOf(t).toFixed(0)+" pips · "):""}Opened ${when(t.openedAt)} · Closed ${when(t.closedAt)} Qatar</div></div>`}).join("");
  let m=document.getElementById("journalModal");
  if(!m){m=document.createElement("div");m.id="journalModal";
   m.style.cssText="position:fixed;inset:0;background:var(--bg,#0b120e);z-index:9999;overflow:auto;padding:14px;box-sizing:border-box;width:100%";
@@ -1269,7 +1272,7 @@ async function openJournal(){
    <option value="all" ${sel==="all"?"selected":""}>All dates</option>
    ${dates.map(d=>`<option value="${d}" ${sel===d?"selected":""}>${d}</option>`).join("")}</select>
   <button onclick="closeJournal()" style="padding:10px 18px;border-radius:999px;font-weight:700;cursor:pointer">← Back</button></span></div>
-  <p class="muted">${w}W · ${l}L · ${b}BE · ${tot>=0?"+":""}${tot.toFixed(2)}R · ${list.length} trades · <span style="color:#22c55e">■ Win</span> <span style="color:#ef4444">■ Loss</span> <span style="color:#eab308">■ Expired/BE</span></p>
+  <p class="muted">${w}W · ${l}L · ${b}BE · ${tot>=0?"+":""}${tot.toFixed(2)}R · ${list.length} trades · ${totPips>=0?"+":""}${totPips.toFixed(0)} pips total · <span style="color:#22c55e">■ Win</span> <span style="color:#ef4444">■ Loss</span> <span style="color:#eab308">■ Expired/BE</span></p>
   ${rows||'<p class="muted">No trades for this date.</p>'}</div>`;
  m.style.display="block";
 }
