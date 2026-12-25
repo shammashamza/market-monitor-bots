@@ -230,6 +230,8 @@ const STRATEGIES={
    tfs:["5m","15m"],weights:{"5m":0.7,"15m":0.3},atrTf:"5m",zoneTf:"5m",slMult:1.5,tpMult:1.5,chartIv:"3",aScore:60,needAlign:2},
  smc:{name:"🧠 SMC 3R",desc:"Gold 1H · Nasdaq 15m · S&P 500 15m · liquidity sweep + BOS + Fair Value Gap · limit entry at FVG midpoint on retrace · SL beyond sweep · 50% partial at +1.5R, rest TP 3R · session filter Gold only · backtest 3y 1H: Gold +93R · Nasdaq +84R · S&P +142R · signal updates every 15 min",
    tfs:["15m"],weights:{"15m":1},atrTf:"15m",zoneTf:"15m",slMult:1,tpMult:3,chartIv:"15",aScore:60,needAlign:1},
+ cisd:{name:"⚡ CISD 3R",desc:"Gold 1H · US100 15m only (no S&P) · liquidity sweep + CISD close beyond sweep-candle open · limit entry at CISD level on retrace · SL beyond sweep · 50% partial at +1.5R, rest TP 3R · Gold session 11am–12am Qatar · max 2 trades/day · PAPER-TEST: backtest 2026-12-25 Gold +118R / US100 +57R, not proven live · signal updates every 15 min",
+   tfs:["15m"],weights:{"15m":1},atrTf:"15m",zoneTf:"15m",slMult:1,tpMult:3,chartIv:"15",aScore:60,needAlign:1},
  bos:{name:"⚡ SMSFX BOS 1m",desc:"Gold, US100 & S&P 500 · 1m BOS full-candle zone · price leaves zone, then limit entry on retrace to zone edge · SL 30 pips ($3.00), 40 pips if zone wider than 30 pips · TP 60 pips (1:2) · close 40% at +40 pips, 70% at +60 pips, rest TP 60 · breakeven at +55 pips · 1st zone tap Grade A+ · 2nd tap Grade A · after 2 taps zone ignored, no alert · no entries in consolidation · bias aligned · max 5 paper trades/day · live 1m feed in app",
    tfs:["3m","5m","15m","1h","4h"],weights:{"3m":0.15,"5m":0.2,"15m":0.25,"1h":0.2,"4h":0.2},atrTf:"1m",zoneTf:"1m",slMult:30,tpMult:60,chartIv:"1",aScore:60,needAlign:3},
  topg:{name:"🎯 TopG TJL/QML A+ (Gold)",desc:"Gold only · H1 structure · 2-candle retracement CH/CL · TJL 2 / QML A+ zone tap + confirmation candle · session 11:00–00:00 Qatar · no Dual CHoCH · SL beyond zone · 50% partial at +1R, breakeven +1R, TP 1:2 · max 2 trades/day · PAPER-TEST: backtest GC=F H1 2y 31 trades, 61% win, +3.95R, in-sample tuned, not proven · US100 backtest negative, Gold only",
@@ -239,13 +241,13 @@ const STRATEGIES={
  runner:{name:"🏃 Trend Runner 3R",desc:"1h/4h trend runner · pullback entry at EMA zone · SL 1.5×ATR(1h) · TP 4.5×ATR = 3R · breakeven at 1R · max 2 trades/day · no entry before red-folder news",
    tfs:["15m","1h","4h"],weights:{"15m":0.15,"1h":0.35,"4h":0.4},atrTf:"1h",zoneTf:"1h",slMult:1.5,tpMult:4.5,chartIv:"60",aScore:65,needAlign:3}};
 let SMC=null;let MAGIC=null;let STRUCT=null;let TOPG=null;
-let ACTIVE_STRATEGIES=["smc","trend","topg"];let STRAT_ON={smc:true,trend:true,bos:true,topg:true};
-async function loadStratSettings(){try{const rows=await sbFetch("/rest/v1/app_settings?select=*&id=eq.1");if(rows&&rows[0]){STRAT_ON={smc:rows[0].smc!==false,trend:rows[0].trend!==false,bos:rows[0].bos!==false,topg:rows[0].topg!==false};ACTIVE_STRATEGIES=["smc","trend","topg"].filter(id=>STRAT_ON[id]);if(!STRAT_ON[strategy]&&ACTIVE_STRATEGIES.length)strategy=ACTIVE_STRATEGIES[0];renderStratToggles();}}catch(e){}}
+let ACTIVE_STRATEGIES=["smc","cisd","topg"];let STRAT_ON={smc:true,cisd:true,bos:true,topg:true}; // cisd toggle reuses app_settings.trend column (no SQL)
+async function loadStratSettings(){try{const rows=await sbFetch("/rest/v1/app_settings?select=*&id=eq.1");if(rows&&rows[0]){STRAT_ON={smc:rows[0].smc!==false,cisd:rows[0].trend!==false,bos:rows[0].bos!==false,topg:rows[0].topg!==false};ACTIVE_STRATEGIES=["smc","cisd","topg"].filter(id=>STRAT_ON[id]);if(!STRAT_ON[strategy]&&ACTIVE_STRATEGIES.length)strategy=ACTIVE_STRATEGIES[0];renderStratToggles();}}catch(e){}}
 async function adminToggleStrat(id){if(!PROFILE||!PROFILE.is_admin)return;const next=!STRAT_ON[id];if(!confirm((next?"Enable ":"Disable ")+id.toUpperCase()+" for ALL subscribers?"))return;
- try{await sbFetch("/rest/v1/app_settings?id=eq.1",{method:"PATCH",body:JSON.stringify({[id]:next})});await loadStratSettings();alert(id.toUpperCase()+(next?" enabled ✅":" disabled ⛔")+" for all subscribers");}catch(e){alert(e.message);}}
+ try{await sbFetch("/rest/v1/app_settings?id=eq.1",{method:"PATCH",body:JSON.stringify({[id==="cisd"?"trend":id]:next})});await loadStratSettings();alert(id.toUpperCase()+(next?" enabled ✅":" disabled ⛔")+" for all subscribers");}catch(e){alert(e.message);}}
 function renderStratToggles(){const el=document.getElementById("stratToggles");if(!el)return;
- const names={smc:"🧠 SMC",trend:"📈 Trend A/A+",bos:"⚡ SMSFX BOS 1m",topg:"🎯 TopG TJL/QML A+ (Gold)"};
- el.innerHTML="<h3 style=\"margin:0 0 8px\">🎛️ Strategies (all subscribers)</h3>"+["smc","trend","topg"].map(id=>
+ const names={smc:"🧠 SMC",cisd:"⚡ CISD 3R (Gold+US100)",trend:"📈 Trend A/A+ (legacy)",bos:"⚡ SMSFX BOS 1m",topg:"🎯 TopG TJL/QML A+ (Gold)"};
+ el.innerHTML="<h3 style=\"margin:0 0 8px\">🎛️ Strategies (all subscribers)</h3>"+["smc","cisd","topg"].map(id=>
  `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line,#333)"><b>${names[id]}</b><button onclick="adminToggleStrat('${id}')" style="background:${STRAT_ON[id]?"#14532d":"#7f1d1d"};color:#fff;border-radius:999px;padding:6px 16px">${STRAT_ON[id]?"✅ Enabled":"⛔ Disabled"}</button></div>`).join("")
  +'<p class="muted" style="font-size:12px">Disabled = no new setups/trades/alerts for any active subscriber. Running trades finish at TP/SL.</p>';}
 setInterval(loadStratSettings,60000);setTimeout(loadStratSettings,4000);
@@ -474,6 +476,29 @@ function planInner(m,stratId){
       tf:{iv:m.id==="gold"?"60":"15",label:st.name+(sig?" · sweep "+fmt(sig.sweep_level,0)+(sig.fvg_bottom?" · FVG "+fmt(sig.fvg_bottom,0)+"–"+fmt(sig.fvg_top,0)+" · entry at midpoint":""):" · waiting for sweep+BOS+FVG")+" · chart "+(m.id==="gold"?"1h":"15m")},
       atr:r15.atr,score:grade==="A"?(dir==="SHORT"?-70:70):0,reads:[r15],strategy:stratId,rr:3,slMult:1,tpMult:3,atrTf:"15m",totalTf:1,beR:1.5,partialR:1.5};
   }
+  if(stratId==="cisd"){
+    const r15=m.reads.find(r=>r.label==="15m");
+    const atr=r15?r15.atr:0;
+    if(m.id==="spx"){
+      // CISD is Gold + US100 only: never trade/alert on S&P 500.
+      return {dir:"LONG",aligned:0,grade:"C",entry:m.price,sl:m.price-atr,tp:m.price+3*atr,
+        size:atr?1/atr:0,riskDist:atr,tpDist:3*atr,
+        tf:{iv:"15",label:st.name+" · Gold + US100 only — no paper trade or pop-up on "+m.name+" · chart 15m"},
+        atr,score:0,reads:r15?[r15]:[],strategy:stratId,rr:3,slMult:1,tpMult:3,atrTf:"15m",totalTf:1,beR:1.5,partialR:1.5,maxDay:2,zoneTime:null};
+    }
+    const sig=(typeof SMC!=="undefined"&&SMC&&SMC.cisd)?SMC.cisd[m.id]:null;
+    const fresh=sig&&Date.now()/1000<(sig.expires||sig.time+6*3600);
+    const dir=sig?sig.dir:(m.price>=(r15?r15.e21:m.price)?"LONG":"SHORT");
+    const entry=sig?sig.entry:m.price;
+    const sl=sig?sig.sl:(dir==="SHORT"?m.price+atr:m.price-atr);
+    const tp=sig?sig.tp:(dir==="SHORT"?m.price-3*atr:m.price+3*atr);
+    const riskDist=Math.abs(entry-sl);
+    const valid=sig&&riskDist&&(dir==="LONG"?(m.price>sl&&m.price<tp):(m.price<sl&&m.price>tp));
+    const grade=(fresh&&valid)?"A":sig?"B":"C";
+    return {dir,aligned:grade==="A"?1:0,grade,entry,sl,tp,size:riskDist?1/riskDist:0,riskDist,tpDist:Math.abs(tp-entry),
+      tf:{iv:m.id==="gold"?"60":"15",label:st.name+(sig?" · sweep "+fmt(sig.sweep_level,0)+" · CISD level "+fmt(sig.cisd_level||sig.entry,0)+" · limit entry on retrace":" · waiting for sweep+CISD")+" · chart "+(m.id==="gold"?"1h":"15m")},
+      atr,score:grade==="A"?(dir==="SHORT"?-70:70):0,reads:r15?[r15]:[],strategy:stratId,rr:3,slMult:1,tpMult:3,atrTf:"15m",totalTf:1,beR:1.5,partialR:1.5,maxDay:2,zoneTime:sig?sig.time:null};
+  }
   if(stratId==="topg"){
     const r1h=m.reads.find(r=>r.label==="1h");
     const atr=r1h?r1h.atr:0;
@@ -631,14 +656,14 @@ function renderSignal(m){
   const keepOpen=(document.getElementById("openTrades")||{}).innerHTML||"";
   const cls=pl.dir==="LONG"?"buy":"sell";
   document.getElementById("signal").innerHTML=`
-   <div class="stratSeg">${ACTIVE_STRATEGIES.map(id=>`<button class="${id===strategy?"on":""}" onclick="setStrategy('${id}')">${({smc:"🧠 SMC 3R",trend:"📈 Trend",topg:"🎯 TopG"}[id]||STRATEGIES[id].name)}</button>`).join("")}</div>
-   <div class="muted" style="margin-bottom:8px">${STRATEGIES[strategy].desc}${(strategy==="scalp1"||strategy==="scalp3")&&m.id!=="gold"?"<br>⚠️ Scalp strategies are gold-only — no paper trade or pop-up on "+m.name+".":strategy==="indexvwap"&&m.id==="gold"?"<br>⚠️ Index EMA+VWAP is S&P 500/Nasdaq only — no paper trade or pop-up on Gold.":strategy==="magic"&&m.id!=="gold"?"<br>⚠️ Magic Lines is Gold only — no paper trade or pop-up on "+m.name+".":strategy==="topg"&&m.id!=="gold"?"<br>⚠️ TopG is Gold only — no paper trade or pop-up on "+m.name+".":""}</div>
+   <div class="stratSeg">${ACTIVE_STRATEGIES.map(id=>`<button class="${id===strategy?"on":""}" onclick="setStrategy('${id}')">${({smc:"🧠 SMC 3R",cisd:"⚡ CISD",topg:"🎯 TopG"}[id]||STRATEGIES[id].name)}</button>`).join("")}</div>
+   <div class="muted" style="margin-bottom:8px">${STRATEGIES[strategy].desc}${(strategy==="scalp1"||strategy==="scalp3")&&m.id!=="gold"?"<br>⚠️ Scalp strategies are gold-only — no paper trade or pop-up on "+m.name+".":strategy==="indexvwap"&&m.id==="gold"?"<br>⚠️ Index EMA+VWAP is S&P 500/Nasdaq only — no paper trade or pop-up on Gold.":strategy==="magic"&&m.id!=="gold"?"<br>⚠️ Magic Lines is Gold only — no paper trade or pop-up on "+m.name+".":strategy==="topg"&&m.id!=="gold"?"<br>⚠️ TopG is Gold only — no paper trade or pop-up on "+m.name+".":strategy==="cisd"&&m.id==="spx"?"<br>⚠️ CISD is Gold + US100 only — no paper trade or pop-up on "+m.name+".":""}</div>
    <div class="sig ${live?cls:"watch"}">${live?(pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT")+" · Grade "+pl.grade:"⚪ WAIT · Grade "+pl.grade+" — no trade (A/A+ only)"}</div>
    <div class="muted">Market bias: <b style="color:${pl.marketBias&&pl.marketBias.dir==="LONG"?"var(--green)":pl.marketBias&&pl.marketBias.dir==="SHORT"?"var(--red)":"var(--muted)"}">${pl.marketBias?pl.marketBias.dir+" ("+(pl.marketBias.score>0?"+":"")+pl.marketBias.score+")":"—"}</b>${pl.biasAgainst?" · ⚠️ <b style=\"color:var(--gold)\">against bias — reduce risk to half (0.5%)</b>":""}</div>
    <div class="muted">${m.name} · ${STRATEGIES[strategy].name} confidence ${pl.score>0?"+":""}${pl.score}/100 · ${pl.aligned}/${pl.totalTf} timeframes aligned</div>
    <div>${pl.reads.map(r=>`<span class="chip" style="color:${r.score>0?"var(--green)":r.score<0?"var(--red)":"var(--muted)"}">${r.label} ${r.score>0?"▲ LONG":r.score<0?"▼ SHORT":"—"} ${r.score>0?"+":""}${r.score}</span>`).join("")}</div>
    <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px;margin:12px 0">
-     <div class="card" style="padding:12px"><div class="muted">🎯 Entry ${live?(strategy==="bos"?"(zone retrace)":strategy==="topg"?"(confirmation)":"(pullback)"):"(watch zone)"}</div><div style="font-size:20px;font-weight:800">${fmt(pl.entry,m.dec)}</div></div>
+     <div class="card" style="padding:12px"><div class="muted">🎯 Entry ${live?(strategy==="bos"?"(zone retrace)":strategy==="topg"?"(confirmation)":strategy==="cisd"?"(CISD retrace)":"(pullback)"):"(watch zone)"}</div><div style="font-size:20px;font-weight:800">${fmt(pl.entry,m.dec)}</div></div>
      <div class="card" style="padding:12px"><div class="muted">Reward : risk</div><div style="font-size:20px;font-weight:800">${pl.rr.toFixed(2)} : 1</div></div>
      <div class="card" style="padding:12px"><div class="muted">🛑 Stop-loss (${pl.slLabel||pl.slMult+"×ATR "+pl.atrTf})</div><div style="font-size:20px;font-weight:800;color:var(--red)">${fmt(pl.sl,m.dec)}</div><div class="muted">${fmt(pl.riskDist,m.dec)} pts</div></div>
      <div class="card" style="padding:12px"><div class="muted">✅ Take-profit (${pl.tpLabel||pl.tpMult+"×ATR "+pl.atrTf})</div><div style="font-size:20px;font-weight:800;color:var(--green)">${fmt(pl.tp,m.dec)}</div><div class="muted">${fmt(pl.tpDist,m.dec)} pts</div></div>
@@ -785,10 +810,11 @@ function updateTrades(){
     if(stratId==="indexvwap"&&m.id==="gold")continue;
     if(stratId==="magic"&&m.id!=="gold")continue;
     if(stratId==="topg"&&m.id!=="gold")continue;
+    if(stratId==="cisd"&&m.id==="spx")continue;
     let open=trades.find(t=>t.market===m.id&&(t.strategy||"trend")===stratId&&(t.status==="pending"||t.status==="running"));
     // Stale pending entries expire instead of blocking new setups or activating late at an old price:
     // SMC+FVG limit entries stay valid 6h for the FVG retrace; Trend pullback entries expire after 4h (same as the MT5 EA).
-    if(open&&open.status==="pending"&&Date.now()-(open.openedAt||0)>(stratId==="smc"?6*3600e3:stratId==="topg"?2*3600e3:stratId==="bos"?60*60e3:4*3600e3)){
+    if(open&&open.status==="pending"&&Date.now()-(open.openedAt||0)>(stratId==="cisd"?(m.id==="gold"?24*3600e3:6*3600e3):stratId==="smc"?6*3600e3:stratId==="topg"?2*3600e3:stratId==="bos"?60*60e3:4*3600e3)){
       open.status="expired";open.expiredAt=Date.now();changed=true;open=null;}
     // Both active strategies open paper trades automatically (A/A+ pop-up still shows only for the selected one);
     // legacy strategies never open new trades, they only finish.
@@ -863,9 +889,9 @@ async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)
    t._r=(t.resultR!=null?t.resultR:(t.r!=null?t.r:0));return t;});
   window.__allServerTrades=trades;
   trades=trades.filter(t=>["running","pending"].includes(t.status)||isToday(t.closedAt||t.updatedAt||t.openedAt));}catch(e){el.innerHTML="Login to see server stats";return;}
- const names={smc:["🧠","SMC","Sweep + FVG"],trend:["📈","Trend","A/A+"],bos:["⚡","BOS","SMSFX 1m"],topg:["🎯","TopG","TJL/QML A+ Gold"]};
+ const names={smc:["🧠","SMC","Sweep + FVG"],cisd:["⚡","CISD","Sweep + CISD 3R"],trend:["📈","Trend","A/A+ legacy"],bos:["⚡","BOS","SMSFX 1m"],topg:["🎯","TopG","TJL/QML A+ Gold"]};
  el.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">'
- +["smc","trend","topg"].map(id=>{const t=trades.filter(x=>(x.strategy||"trend")===id);
+ +["smc","cisd","topg"].map(id=>{const t=trades.filter(x=>(x.strategy||"trend")===id);
   const w=t.filter(x=>x._w).length,l=t.filter(x=>x._l).length,b=t.filter(x=>x._b).length;
   const run=t.filter(x=>x.status==="running"||x.status==="open").length,pen=t.filter(x=>x.status==="pending").length,exp=t.filter(x=>x.status==="expired").length,cl=t.filter(x=>x.status==="closed"&&!x._w&&!x._l&&!x._b).length;
   const nr=t.reduce((a,x)=>a+(x._r||0)*(x.riskMult||1),0);
@@ -1019,7 +1045,7 @@ function openTradesHtml(){
     const unit=isBos?" pips":" pts";
     const dist=v=>d?Math.abs(d.price-v)/(isBos?(BOS_FEEDS[t.market]?BOS_FEEDS[t.market].pip:0.10):1):0;
     const bePrice=t.entry+(t.dir==="LONG"?1:-1)*Math.abs(t.entry-t.sl)*(t.beR||1);
-    const partialR=t.partialR||(t.strategy==="smc"?1.5:null);
+    const partialR=t.partialR||(t.strategy==="smc"||t.strategy==="cisd"?1.5:null);
     const partialPrice=partialR?t.entry+(t.dir==="LONG"?1:-1)*Math.abs(t.entry-t.sl)*partialR:null;
     const bosPartials=t.partials||(isBos?[{pips:40,pct:40},{pips:60,pct:30}]:null);
     const pipSize=BOS_FEEDS[t.market]?BOS_FEEDS[t.market].pip:0.10;
@@ -1131,7 +1157,7 @@ function renderResults(){
 function checkAPlus(){
   if(newsBlock()||!isOpenAt(new Date()))return;
   let popupShown=false;
-  // Telegram/push setup alerts for ALL active strategies (SMC, Trend, TopG),
+  // Telegram/push setup alerts for ALL active strategies (SMC, CISD, TopG),
   // not only the selected one. In-app pop-up stays for selected strategy.
   for(const stratId of ACTIVE_STRATEGIES){
    for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;

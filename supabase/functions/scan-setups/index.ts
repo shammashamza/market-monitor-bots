@@ -1,5 +1,5 @@
 
-// Server scanner phase 2: creates A/A+ paper setups (BOS/SMC/Trend/TopG) every
+// Server scanner phase 2: creates A/A+ paper setups (BOS/SMC/CISD/TopG) every
 // minute on Supabase so Telegram/push alerts fire with the app closed.
 // BOS entry = exact box edge (LONG zone top, SHORT zone bottom).
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -199,11 +199,12 @@ Deno.serve(async(req)=>{
 
  const {data:rows}=await db.from("server_trades").select("*");
  const {data:cfg}=await db.from("app_settings").select("*").eq("id",1).maybeSingle();
- const STRAT_ON:any={smc:cfg?.smc!==false,trend:cfg?.trend!==false,bos:cfg?.bos!==false,topg:cfg?.topg!==false};
+ const STRAT_ON:any={smc:cfg?.smc!==false,cisd:cfg?.trend!==false,bos:cfg?.bos!==false,topg:cfg?.topg!==false}; // cisd toggle reuses app_settings.trend column
  const trades=(rows??[]).map((r:any)=>r.data).filter(Boolean);
  const dayStart=new Date();dayStart.setHours(0,0,0,0);
  const bosToday=trades.filter((t:any)=>t.strategy==="bos"&&(t.openedAt||0)>=dayStart.getTime()).length;
  const topgToday=trades.filter((t:any)=>t.strategy==="topg"&&(t.openedAt||0)>=dayStart.getTime()).length;
+ const cisdToday=trades.filter((t:any)=>t.strategy==="cisd"&&(t.openedAt||0)>=dayStart.getTime()).length;
  let smc:any=null;
  try{smc=await (await fetch("https://shammashamza.github.io/market-monitor-bots/smc.json?t="+Date.now())).json();}catch{}
  const created:string[]=[];const summary:any={};
@@ -264,21 +265,17 @@ Deno.serve(async(req)=>{
     entry,sl,tp,size:risk?1/risk:0,rr:2,beR:1,partialR:1,aligned:1,totalTf:1,
     score:sig.dir==="SHORT"?-70:70,zoneTime:sig.time,tap:null,maxDay:2},reads));
   }
-  // Trend 15m/1h/4h, entry at live price, ATR(1h) SL/TP
-  {
-   const tr=reads.filter((r:any)=>["15m","1h","4h"].includes(r.label));
-   const w:Record<string,number>={"15m":0.15,"1h":0.35,"4h":0.4};
-   const score=clamp(Math.round(tr.reduce((a:any,r:any)=>a+r.score*w[r.label],0)/0.9*10)/10,-100,100);
-   const dir=score<0?"SHORT":"LONG";
-   const aligned=tr.filter((r:any)=>(r.score<0)===(score<0)).length;
-   const grade=(Math.abs(score)>=75&&aligned>=3)?"A+":(Math.abs(score)>=65&&aligned>=3)?"A":"B";
-   const atr=reads.find((r:any)=>r.label==="1h")?.atr||0;
-   if(grade!=="B"&&atr){
-    const entry=price,sl=dir==="SHORT"?entry+1.5*atr:entry-1.5*atr,tp=dir==="SHORT"?entry-3*atr:entry+3*atr;
-    const risk=Math.abs(entry-sl);
-    plans.push(withBias({strategy:"trend",name:"📈 Trend A/A+",dir,grade,entry,sl,tp,
-     size:risk?1/risk:0,rr:2,beR:1,aligned,totalTf:3,score,zoneTime:null,tap:null},reads));
-   }
+  // CISD early-entry (replaces Trend; Gold + US100 only, no S&P)
+  // from smc.json cisd signal: sweep + CISD close, limit at CISD level,
+  // SL beyond sweep, TP 3R, 50% partial at +1.5R.
+  const cs=(m.id==="gold"||m.id==="us100")?smc?.cisd?.[m.id]:null;
+  if(cs){
+   const fresh=Date.now()/1000<(cs.expires||cs.time+6*3600);
+   const risk=Math.abs(cs.entry-cs.sl);
+   const valid=risk&&(cs.dir==="LONG"?(price>cs.sl&&price<cs.tp):(price<cs.sl&&price>cs.tp));
+   if(fresh&&valid)plans.push(withBias({strategy:"cisd",name:"⚡ CISD 3R",dir:cs.dir,grade:"A",
+    entry:cs.entry,sl:cs.sl,tp:cs.tp,size:risk?1/risk:0,rr:3,beR:1.5,partialR:1.5,aligned:1,totalTf:1,
+    score:cs.dir==="SHORT"?-70:70,zoneTime:cs.time,tap:null,maxDay:2},reads));
   }
 
   for(let i=plans.length-1;i>=0;i--)if(!STRAT_ON[plans[i].strategy])plans.splice(i,1);
@@ -291,6 +288,7 @@ Deno.serve(async(req)=>{
    if(open)continue;
    if(pl.strategy==="bos"&&bosToday+created.filter(x=>x.includes("-bos-")).length>=5)continue;
    if(pl.strategy==="topg"&&topgToday+created.filter(x=>x.includes("-topg-")).length>=2)continue; // TopG max 2/day
+   if(pl.strategy==="cisd"&&cisdToday+created.filter(x=>x.includes("-cisd-")).length>=2)continue; // CISD max 2/day
    const id=m.id+"-"+pl.strategy+"-"+pl.dir+"-"+(pl.zoneTime||Math.round(pl.entry*100))+(pl.strategy==="bos"?"-tap"+(pl.tap||1):"");
    if(trades.some((t:any)=>t.id===id))continue;
    const trade={id,market:m.id,strategy:pl.strategy,rr:pl.rr,dir:pl.dir,grade:pl.grade,entry:pl.entry,

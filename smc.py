@@ -91,6 +91,69 @@ def detect(rows, valid_hours, session_filter=True):
                 break
     return signal
 
+def detect_cisd(rows, valid_hours, session_filter=True):
+    """CISD early-entry (backtested 2026-12-25, Gold+US100 only):
+    liquidity sweep of swing pool (pivot 2, pool 3-96 bars old) ->
+    CISD close beyond sweep-candle open within 8 bars -> limit entry at
+    CISD level (sweep candle open) on retrace, SL beyond sweep extreme,
+    TP 3R (50% partial at +1.5R handled by app/server manager)."""
+    hi, lo = [], []
+    for i in range(2, len(rows) - 2):
+        if all(rows[i][2] > rows[i + j][2] for j in (-2, -1, 1, 2)): hi.append((i, rows[i][2]))
+        if all(rows[i][3] < rows[i + j][3] for j in (-2, -1, 1, 2)): lo.append((i, rows[i][3]))
+
+    def still_valid(dirc, j, entry, sl, tp):
+        filled = False
+        for k in range(j + 1, len(rows)):
+            if dirc > 0:
+                if not filled:
+                    if rows[k][3] <= sl: return False
+                    if rows[k][3] <= entry: filled = True
+                    continue
+                if rows[k][3] <= sl or rows[k][2] >= tp: return False
+            else:
+                if not filled:
+                    if rows[k][2] >= sl: return False
+                    if rows[k][2] >= entry: filled = True
+                    continue
+                if rows[k][2] >= sl or rows[k][3] <= tp: return False
+        return True
+
+    signal = None
+    scan = valid_hours * 4 if valid_hours <= 6 else 32
+    for i in range(max(60, len(rows) - scan - 8), len(rows) - 1):
+        dt = datetime.fromtimestamp(rows[i][0], timezone.utc)
+        if session_filter and not (8 <= dt.hour < 21):
+            continue
+        sig = None
+        for pi, pv in [x for x in lo if i - 96 <= x[0] <= i - 3]:
+            if rows[i][3] < pv and rows[i][4] > pv:
+                sig = (1, pv); break
+        if not sig:
+            for pi, pv in [x for x in hi if i - 96 <= x[0] <= i - 3]:
+                if rows[i][2] > pv and rows[i][4] < pv:
+                    sig = (-1, pv); break
+        if not sig:
+            continue
+        d, pv = sig
+        series_open = rows[i][1]
+        for j in range(i + 1, min(i + 9, len(rows))):
+            cisd = rows[j][4] > series_open if d > 0 else rows[j][4] < series_open
+            if cisd:
+                entry = series_open
+                extreme = min(r[3] for r in rows[i:j + 1]) if d > 0 else max(r[2] for r in rows[i:j + 1])
+                risk = abs(entry - extreme)
+                if risk > 0 and still_valid(d, j, entry, extreme, entry + d * 3 * risk):
+                    signal = {"dir": "LONG" if d > 0 else "SHORT",
+                              "entry": round(entry, 2), "sl": round(extreme, 2),
+                              "tp": round(entry + d * 3 * risk, 2),
+                              "time": rows[j][0], "sweep_level": round(pv, 2),
+                              "cisd_level": round(series_open, 2),
+                              "expires": rows[j][0] + valid_hours * 3600}
+                break
+    return signal
+
+
 TV_SYMBOLS = {"gold": "OANDA:XAUUSD", "us100": "FOREXCOM:NAS100", "spx": "SP:SPX"}
 
 def app_price(mid):
@@ -103,7 +166,7 @@ def app_price(mid):
     except Exception:
         return None
 
-signals, prices = {}, {}
+signals, prices, cisd_signals = {}, {}, {}
 for mid, (sym, iv, rg, valid_h) in MARKETS.items():
     try:
         rows = fetch(sym, iv, rg)
@@ -117,9 +180,22 @@ for mid, (sym, iv, rg, valid_h) in MARKETS.items():
                     sig[k] = round(sig[k] + offset, 2)
                 sig["offset"] = round(offset, 2)
         signals[mid] = sig
+        # CISD replaces Trend, Gold + US100 only (S&P excluded).
+        csig = None
+        if mid in ("gold", "us100"):
+            csig = detect_cisd(rows, valid_h, session_filter=(mid == "gold"))
+            if csig:
+                ap = app_price(mid)
+                if ap:
+                    offset = ap - rows[-1][4]
+                    for k in ("entry", "sl", "tp", "sweep_level", "cisd_level"):
+                        csig[k] = round(csig[k] + offset, 2)
+                    csig["offset"] = round(offset, 2)
+        cisd_signals[mid] = csig
     except Exception as e:
         prices[mid] = None
         signals[mid] = None
+        cisd_signals[mid] = None
         print(mid, "ERR", e)
 
 # TopG (Gold only, paper-test) rides along in smc.json: the existing
@@ -134,7 +210,7 @@ except Exception as e:
     print("topg ERR", e)
 
 out = {"updated": int(datetime.now(timezone.utc).timestamp()),
-       "signals": signals, "prices": prices, "topg": topg_state,
+       "signals": signals, "cisd": cisd_signals, "prices": prices, "topg": topg_state,
        # backward compat for older app versions
        "price": prices.get("us100"), "signal": signals.get("us100")}
 open("smc.json", "w").write(json.dumps(out))
