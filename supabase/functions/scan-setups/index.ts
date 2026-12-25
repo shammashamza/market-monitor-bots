@@ -1,7 +1,6 @@
 
-// Server scanner phase 2: creates A/A+ paper setups (BOS/SMC/CISD/TopG) every
+// Server scanner phase 2: creates A/A+ paper setups (SMC/CISD/TopG) every
 // minute on Supabase so Telegram/push alerts fire with the app closed.
-// BOS entry = exact box edge (LONG zone top, SHORT zone bottom).
 import { createClient } from "npm:@supabase/supabase-js@2";
 const SB_URL=Deno.env.get("SUPABASE_URL")!;
 const SERVICE=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -14,103 +13,6 @@ const MARKETS=[
 ];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const fmt=(n,d=2)=>Number(n).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
-// BOS engine (pure)
-// Consolidation = last 30 closed 1m candles are choppy and range-bound:
-// efficiency ratio |net move|/path < 0.20 AND 30-bar range < 8x ATR(14).
-// Big-breakout override: a BOS candle with range >= 3x ATR(14) is
-// displacement out of the range, never consolidation.
-function bosConsolidation(candles,i){
-  if(i<31)return {cons:false,er:null,rangeMult:null};
-  const w=candles.slice(i-29,i+1);
-  let path=0; for(let j=1;j<w.length;j++)path+=Math.abs(w[j].c-w[j-1].c);
-  const er=path?Math.abs(w[w.length-1].c-w[0].c)/path:0;
-  const rng=Math.max(...w.map(x=>x.h))-Math.min(...w.map(x=>x.l));
-  let trSum=0;
-  for(let j=i-13;j<=i;j++){
-    trSum+=Math.max(candles[j].h-candles[j].l,
-      Math.abs(candles[j].h-candles[j-1].c),Math.abs(candles[j].l-candles[j-1].c));
-  }
-  const atr=trSum/14, rangeMult=atr?rng/atr:99;
-  const disp=atr?(candles[i].h-candles[i].l)/atr:0;
-  return {cons:er<0.20&&rangeMult<8&&disp<3,er,rangeMult,disp};
-}
-function bosCompute(candles,pip){
-  pip=pip||0.10;
-  const P=5, SL=30*pip, TP=100*pip; // 30 / 100 pips (Gold pip 0.10, US100 1.0, S&P 0.10)
-  let trend=0,lastHigh=null,lastLow=null,activeTop=null,activeBtm=null;
-  let topBroken=true,btmBroken=true,setup=null;
-  const n=candles.length;
-  for(let i=0;i<n;i++){
-    const p=i-P;
-    if(p>=P){
-      let isPH=true,isPL=true;
-      for(let j=p-P;j<=p+P;j++){ if(j===p)continue;
-        if(candles[j].h>=candles[p].h)isPH=false;
-        if(candles[j].l<=candles[p].l)isPL=false; }
-      if(isPH){ lastHigh=candles[p].h;
-        let a=-Infinity; for(let j=p-P;j<=p+P;j++)a=Math.max(a,candles[j].o,candles[j].c);
-        activeTop=a; topBroken=false; }
-      if(isPL){ lastLow=candles[p].l;
-        let a=Infinity; for(let j=p-P;j<=p+P;j++)a=Math.min(a,candles[j].o,candles[j].c);
-        activeBtm=a; btmBroken=false; }
-    }
-    const c=candles[i];
-    if(activeTop!=null&&c.c>activeTop&&!topBroken){
-      const cm=bosConsolidation(candles,i);
-      setup={dir:"LONG",kind:trend===1?"BOS":"CHoCH",zoneTop:c.h,zoneBot:c.l,
-        entry:c.h,zoneTime:c.t,bosIndex:i,status:"waiting",
-        cons:cm.cons,er:cm.er,rangeMult:cm.rangeMult,disp:cm.disp};
-      trend=1; topBroken=true;
-    }
-    if(activeBtm!=null&&c.c<activeBtm&&!btmBroken){
-      const cm=bosConsolidation(candles,i);
-      setup={dir:"SHORT",kind:trend===-1?"BOS":"CHoCH",zoneTop:c.h,zoneBot:c.l,
-        entry:c.l,zoneTime:c.t,bosIndex:i,status:"waiting",
-        cons:cm.cons,er:cm.er,rangeMult:cm.rangeMult,disp:cm.disp};
-      trend=-1; btmBroken=true;
-    }
-  }
-  if(!setup)return null;
-  const long=setup.dir==="LONG";
-  // Wide zone (>30 pips tall) gets a 40-pip stop instead of 30.
-  setup.zonePips=(setup.zoneTop-setup.zoneBot)/pip;
-  // 41-60 pip zone: entry at zone edge, SL beyond far edge of box +20 pips
-  // breathing space (SL distance = zone height + 20). <=40: SL 30/40 as before.
-  setup.slPips=setup.zonePips>40?Math.round(setup.zonePips)+20:(setup.zonePips>30?40:30);
-  setup.entryHalf=false;
-  setup.tooWide=setup.zonePips>60; // zone over 60 pips: no trade
-  setup.sl=long?setup.entry-setup.slPips*pip:setup.entry+setup.slPips*pip;
-  setup.tp=long?setup.entry+TP:setup.entry-TP;
-  // Tap counting: price must leave the zone (close beyond edge), then a
-  // retrace to the entry edge = one tap. Max 2 taps per zone:
-  // tap 1 = Grade A+, tap 2 = Grade A, after 2 taps zone is exhausted
-  // (ignored, no alert). Zone lifetime 150 bars.
-  let armed=true,taps=0; // BOS body close = outside structure, armed at once
-  for(let j=setup.bosIndex+1;j<n;j++){
-    const c=candles[j];
-    if(j-setup.bosIndex>150){setup.status="expired";setup.taps=taps;setup.tap=taps+1;return setup;}
-    if(!armed){
-      if(long?c.c<setup.zoneBot:c.c>setup.zoneTop){setup.status="invalidated";setup.taps=taps;setup.tap=taps+1;return setup;}
-      if(long?c.c>setup.zoneTop:c.c<setup.zoneBot){armed=true;setup.armedTime=c.t;}
-      continue;
-    }
-    // Candle body closes outside the zone in BOS direction: stays armed;
-    // a touch of the zone edge (this or next candle) is the entry tap.
-    if(long?c.l<=setup.entry:c.h>=setup.entry){
-      taps++;armed=false;setup.lastTapTime=c.t;continue;
-    }
-    if(long?c.c<setup.zoneBot:c.c>setup.zoneTop){setup.status="invalidated";setup.taps=taps;setup.tap=taps+1;return setup;}
-    if(taps===0&&(long?c.h>=setup.tp:c.l<=setup.tp)){setup.status="missed";setup.taps=taps;setup.tap=taps+1;return setup;}
-  }
-  setup.taps=taps;
-  if(n-1-setup.bosIndex>150){setup.status="expired";setup.tap=taps+1;}
-  else if(armed){setup.status="armed";setup.tap=taps+1;}
-  else if(taps>=1&&taps<=2){setup.status="armed";setup.tap=taps;} // tap in progress = entry now
-  else if(taps>2){setup.status="exhausted";setup.tap=taps;}
-  else {setup.status="waiting";setup.tap=1;}
-  return setup;
-}
-
 const YAHOO:Record<string,string>={frxXAUUSD:"GC=F",OTC_NDX:"NQ=F",OTC_SPC:"ES=F"};
 async function derivCandles(symbol:string){
  const y=YAHOO[symbol]||symbol;
@@ -199,10 +101,9 @@ Deno.serve(async(req)=>{
 
  const {data:rows}=await db.from("server_trades").select("*");
  const {data:cfg}=await db.from("app_settings").select("*").eq("id",1).maybeSingle();
- const STRAT_ON:any={smc:cfg?.smc!==false,cisd:cfg?.trend!==false,bos:cfg?.bos!==false,topg:cfg?.topg!==false}; // cisd toggle reuses app_settings.trend column
+ const STRAT_ON:any={smc:cfg?.smc!==false,cisd:cfg?.trend!==false,topg:cfg?.topg!==false}; // cisd toggle reuses app_settings.trend column
  const trades=(rows??[]).map((r:any)=>r.data).filter(Boolean);
  const dayStart=new Date();dayStart.setHours(0,0,0,0);
- const bosToday=trades.filter((t:any)=>t.strategy==="bos"&&(t.openedAt||0)>=dayStart.getTime()).length;
  const topgToday=trades.filter((t:any)=>t.strategy==="topg"&&(t.openedAt||0)>=dayStart.getTime()).length;
  const cisdToday=trades.filter((t:any)=>t.strategy==="cisd"&&(t.openedAt||0)>=dayStart.getTime()).length;
  let smc:any=null;
@@ -223,24 +124,6 @@ Deno.serve(async(req)=>{
   const reads=tv.reads;
   const plans:any[]=[];
 
-  // BOS exact box-edge
-  const sig=candles.length>60?bosCompute(candles,m.pip):null;
-  if(sig&&sig.status==="armed"&&!sig.cons&&!sig.tooWide){
-   const biasReads=reads.filter((r:any)=>["3m","5m","15m","1h","4h"].includes(r.label));
-   const aligned=biasReads.filter((r:any)=>(r.score<0)===(sig.dir==="SHORT")).length;
-   const wideAplus=sig.zonePips>40&&sig.zonePips<=60&&sig.tap===1&&aligned>=4;
-   let entry=sig.entry,sl=sig.sl,tp=sig.tp,slPips=sig.slPips,entryHalf=false;
-   if(sig.zonePips>40&&sig.zonePips<=60&&!wideAplus){
-    entryHalf=true;entry=(sig.zoneTop+sig.zoneBot)/2;slPips=40;
-    sl=sig.dir==="SHORT"?entry+40*m.pip:entry-40*m.pip;
-    tp=sig.dir==="SHORT"?entry-100*m.pip:entry+100*m.pip;
-   }
-   const grade=aligned>=3?(((sig.tap===1&&sig.zonePips<40)||wideAplus)?"A+":"A"):"B";
-   const risk=Math.abs(entry-sl);
-   plans.push(withBias({strategy:"bos",name:"⚡ SMSFX BOS 1m",dir:sig.dir,grade,entry,sl,tp,
-    size:risk?1/risk:0,rr:100/slPips,beR:55/slPips,bePips:55,aligned,totalTf:5,
-    score:(sig.dir==="SHORT"?-1:1)*(aligned*15+10),zoneTime:sig.zoneTime,tap:sig.tap,entryHalf,maxDay:5},reads));
-  }
   // SMC from smc.json
   const s=smc?.signals?.[m.id];
   if(s){
@@ -283,17 +166,15 @@ Deno.serve(async(req)=>{
   for(const pl of plans){
    if(pl.grade!=="A"&&pl.grade!=="A+")continue;
    await setupAlert(m,pl,pl.name);
-   if(pl.strategy==="bos")continue; // BOS alert only, no paper trade (Shammas 2026-12-24)
    const open=trades.find((t:any)=>t.market===m.id&&t.strategy===pl.strategy&&(t.status==="pending"||t.status==="running"));
    if(open)continue;
-   if(pl.strategy==="bos"&&bosToday+created.filter(x=>x.includes("-bos-")).length>=5)continue;
    if(pl.strategy==="topg"&&topgToday+created.filter(x=>x.includes("-topg-")).length>=2)continue; // TopG max 2/day
    if(pl.strategy==="cisd"&&cisdToday+created.filter(x=>x.includes("-cisd-")).length>=2)continue; // CISD max 2/day
-   const id=m.id+"-"+pl.strategy+"-"+pl.dir+"-"+(pl.zoneTime||Math.round(pl.entry*100))+(pl.strategy==="bos"?"-tap"+(pl.tap||1):"");
+   const id=m.id+"-"+pl.strategy+"-"+pl.dir+"-"+(pl.zoneTime||Math.round(pl.entry*100));
    if(trades.some((t:any)=>t.id===id))continue;
    const trade={id,market:m.id,strategy:pl.strategy,rr:pl.rr,dir:pl.dir,grade:pl.grade,entry:pl.entry,
     sl:pl.sl,tp:pl.tp,size:pl.size,openedAt:Date.now(),status:"pending",be:false,beR:pl.beR||1,partialR:pl.partialR||null,partialTaken:false,
-    bePips:pl.bePips||null,zoneTime:pl.zoneTime||null,tap:pl.tap||null,entryHalf:!!pl.entryHalf,
+    zoneTime:pl.zoneTime||null,
     riskMult:pl.riskMult||1,biasAgainst:!!pl.biasAgainst,server:true};
    const {error}=await db.from("server_trades").insert({id,data:trade,updated_at:new Date().toISOString()});
    if(!error){created.push(id);trades.push(trade);}

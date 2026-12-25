@@ -232,8 +232,6 @@ const STRATEGIES={
    tfs:["15m"],weights:{"15m":1},atrTf:"15m",zoneTf:"15m",slMult:1,tpMult:3,chartIv:"15",aScore:60,needAlign:1},
  cisd:{name:"⚡ CISD 3R",desc:"Gold 1H · US100 15m only (no S&P) · liquidity sweep + CISD close beyond sweep-candle open · limit entry at CISD level on retrace · SL beyond sweep · 50% partial at +1.5R, rest TP 3R · Gold session 11am–12am Qatar · max 2 trades/day · PAPER-TEST: backtest 2026-12-25 Gold +118R / US100 +57R, not proven live · signal updates every 15 min",
    tfs:["15m"],weights:{"15m":1},atrTf:"15m",zoneTf:"15m",slMult:1,tpMult:3,chartIv:"15",aScore:60,needAlign:1},
- bos:{name:"⚡ SMSFX BOS 1m",desc:"Gold, US100 & S&P 500 · 1m BOS full-candle zone · price leaves zone, then limit entry on retrace to zone edge · SL 30 pips ($3.00), 40 pips if zone wider than 30 pips · TP 60 pips (1:2) · close 40% at +40 pips, 70% at +60 pips, rest TP 60 · breakeven at +55 pips · 1st zone tap Grade A+ · 2nd tap Grade A · after 2 taps zone ignored, no alert · no entries in consolidation · bias aligned · max 5 paper trades/day · live 1m feed in app",
-   tfs:["3m","5m","15m","1h","4h"],weights:{"3m":0.15,"5m":0.2,"15m":0.25,"1h":0.2,"4h":0.2},atrTf:"1m",zoneTf:"1m",slMult:30,tpMult:60,chartIv:"1",aScore:60,needAlign:3},
  topg:{name:"🎯 TopG TJL/QML A+ (Gold)",desc:"Gold only · H1 structure · 2-candle retracement CH/CL · TJL 2 / QML A+ zone tap + confirmation candle · session 11:00–00:00 Qatar · no Dual CHoCH · SL beyond zone · 50% partial at +1R, breakeven +1R, TP 1:2 · max 2 trades/day · PAPER-TEST: backtest GC=F H1 2y 31 trades, 61% win, +3.95R, in-sample tuned, not proven · US100 backtest negative, Gold only",
    tfs:["1h"],weights:{"1h":1},atrTf:"1h",zoneTf:"1h",slMult:1,tpMult:2,chartIv:"60",aScore:60,needAlign:1},
  magic:{name:"🪄 Magic Lines (Gold)",desc:"Gold only · 1h swing high/low lines · buy lower lines, sell upper lines · 15m signal candle entry · TP opposite lines · backtest 60d max2/day: 29.9% wins, +30.2R · signal updates every 15 min",
@@ -241,12 +239,12 @@ const STRATEGIES={
  runner:{name:"🏃 Trend Runner 3R",desc:"1h/4h trend runner · pullback entry at EMA zone · SL 1.5×ATR(1h) · TP 4.5×ATR = 3R · breakeven at 1R · max 2 trades/day · no entry before red-folder news",
    tfs:["15m","1h","4h"],weights:{"15m":0.15,"1h":0.35,"4h":0.4},atrTf:"1h",zoneTf:"1h",slMult:1.5,tpMult:4.5,chartIv:"60",aScore:65,needAlign:3}};
 let SMC=null;let MAGIC=null;let STRUCT=null;let TOPG=null;
-let ACTIVE_STRATEGIES=["smc","cisd","topg"];let STRAT_ON={smc:true,cisd:true,bos:true,topg:true}; // cisd toggle reuses app_settings.trend column (no SQL)
-async function loadStratSettings(){try{const rows=await sbFetch("/rest/v1/app_settings?select=*&id=eq.1");if(rows&&rows[0]){STRAT_ON={smc:rows[0].smc!==false,cisd:rows[0].trend!==false,bos:rows[0].bos!==false,topg:rows[0].topg!==false};ACTIVE_STRATEGIES=["smc","cisd","topg"].filter(id=>STRAT_ON[id]);if(!STRAT_ON[strategy]&&ACTIVE_STRATEGIES.length)strategy=ACTIVE_STRATEGIES[0];renderStratToggles();}}catch(e){}}
+let ACTIVE_STRATEGIES=["smc","cisd","topg"];let STRAT_ON={smc:true,cisd:true,topg:true}; // cisd toggle reuses app_settings.trend column (no SQL)
+async function loadStratSettings(){try{const rows=await sbFetch("/rest/v1/app_settings?select=*&id=eq.1");if(rows&&rows[0]){STRAT_ON={smc:rows[0].smc!==false,cisd:rows[0].trend!==false,topg:rows[0].topg!==false};ACTIVE_STRATEGIES=["smc","cisd","topg"].filter(id=>STRAT_ON[id]);if(!STRAT_ON[strategy]&&ACTIVE_STRATEGIES.length)strategy=ACTIVE_STRATEGIES[0];renderStratToggles();}}catch(e){}}
 async function adminToggleStrat(id){if(!PROFILE||!PROFILE.is_admin)return;const next=!STRAT_ON[id];if(!confirm((next?"Enable ":"Disable ")+id.toUpperCase()+" for ALL subscribers?"))return;
  try{await sbFetch("/rest/v1/app_settings?id=eq.1",{method:"PATCH",body:JSON.stringify({[id==="cisd"?"trend":id]:next})});await loadStratSettings();alert(id.toUpperCase()+(next?" enabled ✅":" disabled ⛔")+" for all subscribers");}catch(e){alert(e.message);}}
 function renderStratToggles(){const el=document.getElementById("stratToggles");if(!el)return;
- const names={smc:"🧠 SMC",cisd:"⚡ CISD 3R (Gold+US100)",trend:"📈 Trend A/A+ (legacy)",bos:"⚡ SMSFX BOS 1m",topg:"🎯 TopG TJL/QML A+ (Gold)"};
+ const names={smc:"🧠 SMC",cisd:"⚡ CISD 3R (Gold+US100)",trend:"📈 Trend A/A+ (legacy)",topg:"🎯 TopG TJL/QML A+ (Gold)"};
  el.innerHTML="<h3 style=\"margin:0 0 8px\">🎛️ Strategies (all subscribers)</h3>"+["smc","cisd","topg"].map(id=>
  `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line,#333)"><b>${names[id]}</b><button onclick="adminToggleStrat('${id}')" style="background:${STRAT_ON[id]?"#14532d":"#7f1d1d"};color:#fff;border-radius:999px;padding:6px 16px">${STRAT_ON[id]?"✅ Enabled":"⛔ Disabled"}</button></div>`).join("")
  +'<p class="muted" style="font-size:12px">Disabled = no new setups/trades/alerts for any active subscriber. Running trades finish at TP/SL.</p>';}
@@ -255,174 +253,60 @@ let strategy=localStorage.getItem("mmb-strategy-v3")||"smc"; // default strategy
 if(!ACTIVE_STRATEGIES.includes(strategy))strategy="smc";
 function setStrategy(id){strategy=id;localStorage.setItem("mmb-strategy-v3",id);refresh();}
 
-// ---- SMSFX BOS 1m engine: full-candle BOS zone, retrace limit entry ----
-// BOS-ENGINE-START (pure, node-testable)
-// Consolidation = last 30 closed 1m candles are choppy and range-bound:
-// efficiency ratio |net move|/path < 0.20 AND 30-bar range < 8x ATR(14).
-// Big-breakout override: a BOS candle with range >= 3x ATR(14) is
-// displacement out of the range, never consolidation.
-function bosConsolidation(candles,i){
-  if(i<31)return {cons:false,er:null,rangeMult:null};
-  const w=candles.slice(i-29,i+1);
-  let path=0; for(let j=1;j<w.length;j++)path+=Math.abs(w[j].c-w[j-1].c);
-  const er=path?Math.abs(w[w.length-1].c-w[0].c)/path:0;
-  const rng=Math.max(...w.map(x=>x.h))-Math.min(...w.map(x=>x.l));
-  let trSum=0;
-  for(let j=i-13;j<=i;j++){
-    trSum+=Math.max(candles[j].h-candles[j].l,
-      Math.abs(candles[j].h-candles[j-1].c),Math.abs(candles[j].l-candles[j-1].c));
-  }
-  const atr=trSum/14, rangeMult=atr?rng/atr:99;
-  const disp=atr?(candles[i].h-candles[i].l)/atr:0;
-  return {cons:er<0.20&&rangeMult<8&&disp<3,er,rangeMult,disp};
-}
-function bosCompute(candles,pip){
-  pip=pip||0.10;
-  const P=5, SL=30*pip, TP=60*pip; // 30 / 100 pips (Gold pip 0.10, US100 1.0, S&P 0.10)
-  let trend=0,lastHigh=null,lastLow=null,activeTop=null,activeBtm=null;
-  let topBroken=true,btmBroken=true,setup=null;
-  const n=candles.length;
-  for(let i=0;i<n;i++){
-    const p=i-P;
-    if(p>=P){
-      let isPH=true,isPL=true;
-      for(let j=p-P;j<=p+P;j++){ if(j===p)continue;
-        if(candles[j].h>=candles[p].h)isPH=false;
-        if(candles[j].l<=candles[p].l)isPL=false; }
-      if(isPH){ lastHigh=candles[p].h;
-        let a=-Infinity; for(let j=p-P;j<=p+P;j++)a=Math.max(a,candles[j].o,candles[j].c);
-        activeTop=a; topBroken=false; }
-      if(isPL){ lastLow=candles[p].l;
-        let a=Infinity; for(let j=p-P;j<=p+P;j++)a=Math.min(a,candles[j].o,candles[j].c);
-        activeBtm=a; btmBroken=false; }
-    }
-    const c=candles[i];
-    if(activeTop!=null&&c.c>activeTop&&!topBroken){
-      const cm=bosConsolidation(candles,i);
-      setup={dir:"LONG",kind:trend===1?"BOS":"CHoCH",zoneTop:c.h,zoneBot:c.l,
-        entry:c.h,zoneTime:c.t,bosIndex:i,status:"waiting",
-        cons:cm.cons,er:cm.er,rangeMult:cm.rangeMult,disp:cm.disp};
-      trend=1; topBroken=true;
-    }
-    if(activeBtm!=null&&c.c<activeBtm&&!btmBroken){
-      const cm=bosConsolidation(candles,i);
-      setup={dir:"SHORT",kind:trend===-1?"BOS":"CHoCH",zoneTop:c.h,zoneBot:c.l,
-        entry:c.l,zoneTime:c.t,bosIndex:i,status:"waiting",
-        cons:cm.cons,er:cm.er,rangeMult:cm.rangeMult,disp:cm.disp};
-      trend=-1; btmBroken=true;
-    }
-  }
-  if(!setup)return null;
-  const long=setup.dir==="LONG";
-  // Wide zone (>30 pips tall) gets a 40-pip stop instead of 30.
-  setup.zonePips=(setup.zoneTop-setup.zoneBot)/pip;
-  // 41-60 pip zone: entry at zone edge, SL beyond far edge of box +20 pips
-  // breathing space (SL distance = zone height + 20). <=40: SL 30/40 as before.
-  setup.slPips=setup.zonePips>40?Math.round(setup.zonePips)+20:(setup.zonePips>30?40:30);
-  setup.entryHalf=false;
-  setup.tooWide=setup.zonePips>60; // zone over 60 pips: no trade
-  setup.sl=long?setup.entry-setup.slPips*pip:setup.entry+setup.slPips*pip;
-  setup.tp=long?setup.entry+TP:setup.entry-TP;
-  // Tap counting: price must leave the zone (close beyond edge), then a
-  // retrace to the entry edge = one tap. Max 2 taps per zone:
-  // tap 1 = Grade A+, tap 2 = Grade A, after 2 taps zone is exhausted
-  // (ignored, no alert). Zone lifetime 150 bars.
-  let armed=true,taps=0; // BOS body close = outside structure, armed at once
-  for(let j=setup.bosIndex+1;j<n;j++){
-    const c=candles[j];
-    if(j-setup.bosIndex>150){setup.status="expired";setup.taps=taps;setup.tap=taps+1;return setup;}
-    if(!armed){
-      if(long?c.c<setup.zoneBot:c.c>setup.zoneTop){setup.status="invalidated";setup.taps=taps;setup.tap=taps+1;return setup;}
-      if(long?c.c>setup.zoneTop:c.c<setup.zoneBot){armed=true;setup.armedTime=c.t;}
-      continue;
-    }
-    // Candle body closes outside the zone in BOS direction: stays armed;
-    // a touch of the zone edge (this or next candle) is the entry tap.
-    if(long?c.l<=setup.entry:c.h>=setup.entry){
-      taps++;armed=false;setup.lastTapTime=c.t;continue;
-    }
-    if(long?c.c<setup.zoneBot:c.c>setup.zoneTop){setup.status="invalidated";setup.taps=taps;setup.tap=taps+1;return setup;}
-    if(taps===0&&(long?c.h>=setup.tp:c.l<=setup.tp)){setup.status="missed";setup.taps=taps;setup.tap=taps+1;return setup;}
-  }
-  setup.taps=taps;
-  if(n-1-setup.bosIndex>150){setup.status="expired";setup.tap=taps+1;}
-  else if(armed){setup.status="armed";setup.tap=taps+1;}
-  else if(taps>=1&&taps<=2){setup.status="armed";setup.tap=taps;} // tap in progress = entry now
-  else if(taps>2){setup.status="exhausted";setup.tap=taps;}
-  else {setup.status="waiting";setup.tap=1;}
-  return setup;
-}
-// BOS-ENGINE-END
-// BOS feeds per market: Deriv 1m candles, pip size per market.
-const BOS_FEEDS={
-  gold:{symbol:"frxXAUUSD",pip:0.10,clamp:5,candles:[],state:null,lastClose:null,offset:0,offsetSet:false,feedAt:0,lock:{zoneTime:null,off:0}},
-  us100:{symbol:"OTC_NDX",pip:1.0,clamp:60,candles:[],state:null,lastClose:null,offset:0,offsetSet:false,feedAt:0,lock:{zoneTime:null,off:0}},
-  spx:{symbol:"OTC_SPC",pip:0.10,clamp:20,candles:[],state:null,lastClose:null,offset:0,offsetSet:false,feedAt:0,lock:{zoneTime:null,off:0}},
+// Fast price feed (generic, strategy-independent): Deriv 1m candle
+// close per market, shifted onto app price scale by a clamped offset
+// (app price - Deriv close, refreshed every 60s in refresh()).
+// Drives SMC/CISD/TopG in-app entry/BE/TP/SL checks every ~5s
+// between the 60s refresh() cycles. Creates no trades by itself:
+// it only writes DATA[market].price and calls the existing
+// updateTrades()/checkAPlus() paths.
+const PRICE_FEEDS={
+  gold:{symbol:"frxXAUUSD",clamp:5,lastClose:null,offset:0,offsetSet:false,feedAt:0},
+  us100:{symbol:"OTC_NDX",clamp:60,lastClose:null,offset:0,offsetSet:false,feedAt:0},
+  spx:{symbol:"OTC_SPC",clamp:20,lastClose:null,offset:0,offsetSet:false,feedAt:0},
 };
-const BOS_BY_SYMBOL={};for(const k in BOS_FEEDS)BOS_BY_SYMBOL[BOS_FEEDS[k].symbol]=k;
-let BOS_WS=null,BOS_EP=0,BOS_LIVE_T=0;
-// Entry/SL/TP freeze: Deriv->app offset locked at zone creation per market.
-function bosLockFor(marketId,state){
-  const f=BOS_FEEDS[marketId];
-  try{
-    const t=(typeof trades!=="undefined"?trades:[]).find(x=>x.strategy==="bos"&&x.market===marketId&&x.zoneTime===state.zoneTime&&(x.status==="pending"||x.status==="running"));
-    if(t)return {zoneTime:state.zoneTime,off:t.entry-state.entry};
-  }catch(e){}
-  return {zoneTime:state.zoneTime,off:f.offset||0};
-}
-function bosOff(marketId){
-  const f=BOS_FEEDS[marketId];if(!f)return 0;
-  if(f.state&&f.lock.zoneTime===f.state.zoneTime)return f.lock.off;
-  return f.offset||0;
-}
-const BOS_EPS=["wss://api.derivws.com/trading/v1/options/ws/public","wss://ws.derivws.com/websockets/v3?app_id=1089"];
-function bosRecompute(marketId){
-  const f=BOS_FEEDS[marketId];
-  if(!f.candles.length)return;
-  const nowSec=Date.now()/1000;
-  const closed=f.candles.filter(c=>c.t+60<=nowSec);
-  f.state=bosCompute(closed.length?closed:f.candles,f.pip);
-  f.lastClose=f.candles[f.candles.length-1].c;
-  if(f.state&&f.offsetSet&&f.lock.zoneTime!==f.state.zoneTime){
-    f.lock=bosLockFor(marketId,f.state);
-  }
-}
-function startBosFeed(){
-  if(BOS_WS&&(BOS_WS.readyState===0||BOS_WS.readyState===1))return;
-  try{ BOS_WS=new WebSocket(BOS_EPS[BOS_EP%BOS_EPS.length]); }catch(e){ return; }
-  BOS_WS.onopen=()=>{ try{
-    for(const k in BOS_FEEDS){
-      const sym=BOS_FEEDS[k].symbol;
-      BOS_WS.send(JSON.stringify({ticks_history:sym,adjust_start_time:1,count:500,end:"latest",start:1,style:"candles",granularity:60}));
-      BOS_WS.send(JSON.stringify({ticks_history:sym,end:"latest",count:1,style:"candles",granularity:60,subscribe:1}));
+const PRICE_BY_SYMBOL={};for(const k in PRICE_FEEDS)PRICE_BY_SYMBOL[PRICE_FEEDS[k].symbol]=k;
+let PRICE_WS=null,PRICE_EP=0,PRICE_LIVE_T=0;
+const PRICE_EPS=["wss://api.derivws.com/trading/v1/options/ws/public","wss://ws.derivws.com/websockets/v3?app_id=1089"];
+function startPriceFeed(){
+  if(PRICE_WS&&(PRICE_WS.readyState===0||PRICE_WS.readyState===1))return;
+  try{ PRICE_WS=new WebSocket(PRICE_EPS[PRICE_EP%PRICE_EPS.length]); }catch(e){ return; }
+  PRICE_WS.onopen=()=>{ try{
+    for(const k in PRICE_FEEDS){
+      const sym=PRICE_FEEDS[k].symbol;
+      PRICE_WS.send(JSON.stringify({ticks_history:sym,adjust_start_time:1,count:1,end:"latest",start:1,style:"candles",granularity:60}));
+      PRICE_WS.send(JSON.stringify({ticks_history:sym,end:"latest",count:1,style:"candles",granularity:60,subscribe:1}));
     }
   }catch(e){} };
-  BOS_WS.onmessage=e=>{ let d; try{d=JSON.parse(e.data);}catch(err){return;}
+  PRICE_WS.onmessage=e=>{ let d; try{d=JSON.parse(e.data);}catch(err){return;}
     const sym=(d.echo_req&&d.echo_req.ticks_history)||(d.ohlc&&d.ohlc.symbol);
-    const marketId=BOS_BY_SYMBOL[sym];if(!marketId)return;
-    const f=BOS_FEEDS[marketId];
+    const marketId=PRICE_BY_SYMBOL[sym];if(!marketId)return;
+    const f=PRICE_FEEDS[marketId];
     if(d.candles&&d.candles.length){
-      f.candles=d.candles.map(x=>({t:+x.epoch,o:+x.open,h:+x.high,l:+x.low,c:+x.close}));
-      f.feedAt=Date.now(); bosRecompute(marketId);
+      f.lastClose=+d.candles[d.candles.length-1].close;
+      f.feedAt=Date.now();
     }
     if(d.msg_type==="ohlc"&&d.ohlc&&+d.ohlc.granularity===60){
-      const o=d.ohlc,b={t:+o.open_time,o:+o.open,h:+o.high,l:+o.low,c:+o.close};
-      const last=f.candles[f.candles.length-1];
-      if(last&&last.t===b.t)Object.assign(last,b); else if(!last||b.t>last.t)f.candles.push(b);
-      if(f.candles.length>600)f.candles=f.candles.slice(-600);
-      f.feedAt=Date.now(); bosRecompute(marketId);
-      // Fast path (5s): live price drives BOS entry/BE/TP/SL pop-ups.
-      if(DATA[marketId]&&Date.now()-BOS_LIVE_T>5000&&isOpenAt(new Date())){
-        BOS_LIVE_T=Date.now();
-        DATA[marketId].price=b.c+bosOff(marketId);
+      const close=+d.ohlc.close;
+      if(!(close>0))return;
+      f.lastClose=close; f.feedAt=Date.now();
+      // Fast path (5s): live price drives entry/BE/TP/SL pop-ups.
+      // Guards: offset must be set (price on app scale, never raw
+      // Deriv scale) and the shifted price must be within 5% of the
+      // last app price, so a bad/stale tick cannot move trades.
+      if(DATA[marketId]&&f.offsetSet&&Date.now()-PRICE_LIVE_T>5000&&isOpenAt(new Date())){
+        const price=close+f.offset;
+        if(Math.abs(price-DATA[marketId].price)/DATA[marketId].price>0.05)return;
+        PRICE_LIVE_T=Date.now();
+        DATA[marketId].price=price;
         updateTrades(); checkAPlus();
         updateOpenTrades();
-        if(strategy==="bos"&&current===marketId)renderSignal(DATA[marketId]);
+        if(current===marketId)renderSignal(DATA[marketId]);
       }
     }
   };
-  BOS_WS.onerror=()=>{ try{BOS_WS.close();}catch(e){} };
-  BOS_WS.onclose=()=>{ BOS_WS=null; BOS_EP++; setTimeout(startBosFeed,15000); };
+  PRICE_WS.onerror=()=>{ try{PRICE_WS.close();}catch(e){} };
+  PRICE_WS.onclose=()=>{ PRICE_WS=null; PRICE_EP++; setTimeout(startPriceFeed,15000); };
 }
 
 // News window: no new-trade pop-ups (and no new entries) from 30 min
@@ -540,63 +424,6 @@ function planInner(m,stratId){
       atr,score,reads:r1h?[r1h]:[],strategy:stratId,rr:2,slMult:1,tpMult:2,atrTf:"1h",totalTf:1,beR:1,partialR:1,maxDay:2,
       zoneTime:sig?sig.time:setup?setup.setup_time:null};
   }
-  if(stratId==="bos"){
-    const r1=m.reads.find(r=>r.label==="1m");
-    const biasReads=m.reads.filter(r=>["3m","5m","15m","1h","4h"].includes(r.label));
-    const bf=BOS_FEEDS[m.id];
-    const sig=bf?bf.state:null;
-    const feedAge=bf&&bf.feedAt?Math.round((Date.now()-bf.feedAt)/1000):null;
-    const stale=!bf||!bf.feedAt||feedAge>180;
-    const dir=sig?sig.dir:"LONG";
-    const aligned=biasReads.filter(r=>(r.score<0)===(dir==="SHORT")).length;
-    const off=bosOff(m.id);
-    let entry=sig?sig.entry+off:m.price;
-    const pip0=bf?bf.pip:0.10;
-    let sl=sig?sig.sl+off:(dir==="SHORT"?m.price+30*pip0:m.price-30*pip0);
-    let tp=sig?sig.tp+off:(dir==="SHORT"?m.price-100*pip0:m.price+100*pip0);
-    let slPipsEff=sig?sig.slPips:30, entryHalf=false;
-    // 41-60 pip zone: edge entry + SL beyond box +20 ONLY for A+
-    // (1st tap + bias >=4/5). Grade A wide zone keeps half-zone entry, SL 40.
-    const wideAplus=!!(sig&&sig.zonePips>40&&sig.zonePips<=60&&sig.tap===1&&aligned>=4);
-    if(sig&&sig.zonePips>40&&sig.zonePips<=60&&!wideAplus){
-      entryHalf=true;
-      entry=(sig.zoneTop+sig.zoneBot)/2+off;
-      slPipsEff=40;
-      const pip=bf?bf.pip:0.10;
-      sl=dir==="SHORT"?entry+40*pip:entry-40*pip;
-      tp=dir==="SHORT"?entry-100*pip:entry+100*pip;
-    }
-    const riskDist=Math.abs(entry-sl);
-    let grade="C",stateTxt="waiting for BOS zone";
-    if(stale)stateTxt="1m feed stale — no trade";
-    else if(sig&&sig.tooWide){
-      grade="B";
-      stateTxt=sig.kind+" zone "+Math.round(sig.zonePips)+" pips — over 60, no trade, no alert";
-    }
-    else if(sig&&sig.cons){
-      grade="B";
-      stateTxt=sig.kind+" zone in consolidation — no entry, no alert";
-    }
-    else if(sig&&sig.status==="exhausted"){
-      grade="C";
-      stateTxt="zone tapped 2 times — ignored, no alert";
-    }
-    else if(sig&&sig.status==="armed"){
-      // A+ = 1st tap + zone <40 (bias >=3), or 41-60 zone 1st tap + bias >=4
-      // (edge entry, SL beyond box +20). Other 41-60 / 2nd tap = A, half-zone.
-      grade=aligned>=3?(((sig.tap===1&&sig.zonePips<40)||wideAplus)?"A+":"A"):"B";
-      stateTxt=sig.kind+" zone "+fmt(sig.zoneBot+off,m.dec)+"–"+fmt(sig.zoneTop+off,m.dec)+" · tap "+sig.tap+" limit set"+(sig.zonePips>40?(wideAplus?" · "+Math.round(sig.zonePips)+" pip zone A+, edge entry, SL beyond box +20":" · "+Math.round(sig.zonePips)+" pip zone, entry half zone"):"")+", waiting retrace";
-    }
-    else if(sig&&sig.status==="tapped"){grade="B";stateTxt=sig.kind+" zone tap "+sig.taps+" done · waiting price to leave zone for tap "+sig.tap;}
-    else if(sig&&sig.status==="waiting"){grade="B";stateTxt=sig.kind+" zone "+fmt(sig.zoneBot+off,m.dec)+"–"+fmt(sig.zoneTop+off,m.dec)+" · waiting price to leave zone";}
-    else if(sig)stateTxt="last zone "+sig.status+" · waiting next BOS";
-    const score=(dir==="SHORT"?-1:1)*(grade==="C"?0:aligned*15+(sig&&sig.status==="armed"?10:0));
-    return {dir,aligned,grade,entry,sl,tp,size:riskDist?1/riskDist:0,riskDist,tpDist:Math.abs(tp-entry),
-      tf:{iv:"1",label:st.name+" · "+stateTxt+" · bias "+aligned+"/5 · feed "+(feedAge==null?"—":feedAge+"s ago")+" · chart 1m"},
-      atr:r1?r1.atr:0,score,reads:biasReads,strategy:stratId,rr:60/slPipsEff,slMult:slPipsEff,tpMult:60,atrTf:"1m",totalTf:5,
-      beR:55/slPipsEff,bePips:55,partials:[{pips:40,pct:40,r:40/slPipsEff},{pips:60,pct:30,r:60/slPipsEff}],maxDay:5,zoneTime:sig?sig.zoneTime:null,tap:sig?sig.tap:1,taps:sig?sig.taps:0,entryHalf,
-      slLabel:slPipsEff+" pips",tpLabel:"100 pips"};
-  }
   if(stratId==="magic"){
     const sig=(typeof MAGIC!=="undefined"&&MAGIC)?MAGIC.signal:null;
     const zones=(typeof MAGIC!=="undefined"&&MAGIC)?MAGIC.zones:null;
@@ -663,14 +490,14 @@ function renderSignal(m){
    <div class="muted">${m.name} · ${STRATEGIES[strategy].name} confidence ${pl.score>0?"+":""}${pl.score}/100 · ${pl.aligned}/${pl.totalTf} timeframes aligned</div>
    <div>${pl.reads.map(r=>`<span class="chip" style="color:${r.score>0?"var(--green)":r.score<0?"var(--red)":"var(--muted)"}">${r.label} ${r.score>0?"▲ LONG":r.score<0?"▼ SHORT":"—"} ${r.score>0?"+":""}${r.score}</span>`).join("")}</div>
    <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px;margin:12px 0">
-     <div class="card" style="padding:12px"><div class="muted">🎯 Entry ${live?(strategy==="bos"?"(zone retrace)":strategy==="topg"?"(confirmation)":strategy==="cisd"?"(CISD retrace)":"(pullback)"):"(watch zone)"}</div><div style="font-size:20px;font-weight:800">${fmt(pl.entry,m.dec)}</div></div>
+     <div class="card" style="padding:12px"><div class="muted">🎯 Entry ${live?(strategy==="topg"?"(confirmation)":strategy==="cisd"?"(CISD retrace)":"(pullback)"):"(watch zone)"}</div><div style="font-size:20px;font-weight:800">${fmt(pl.entry,m.dec)}</div></div>
      <div class="card" style="padding:12px"><div class="muted">Reward : risk</div><div style="font-size:20px;font-weight:800">${pl.rr.toFixed(2)} : 1</div></div>
      <div class="card" style="padding:12px"><div class="muted">🛑 Stop-loss (${pl.slLabel||pl.slMult+"×ATR "+pl.atrTf})</div><div style="font-size:20px;font-weight:800;color:var(--red)">${fmt(pl.sl,m.dec)}</div><div class="muted">${fmt(pl.riskDist,m.dec)} pts</div></div>
      <div class="card" style="padding:12px"><div class="muted">✅ Take-profit (${pl.tpLabel||pl.tpMult+"×ATR "+pl.atrTf})</div><div style="font-size:20px;font-weight:800;color:var(--green)">${fmt(pl.tp,m.dec)}</div><div class="muted">${fmt(pl.tpDist,m.dec)} pts</div></div>
      <div class="card" style="padding:12px"><div class="muted">Risk per trade${pl.biasAgainst?" ⚠️ half (against bias)":""}</div><div style="font-size:20px;font-weight:800">${pl.biasAgainst?"0.5% = $0.50":"1% = $1"}</div></div>
      <div class="card" style="padding:12px"><div class="muted">Position size</div><div style="font-size:20px;font-weight:800">${pl.size.toFixed(3)} units</div></div>
    </div>
-   <p class="muted" style="margin:8px 0">📐 ${pl.tf.label}<br>Move SL to breakeven at ${pl.bePips?"+"+pl.bePips+" pips":"+1R"} (${fmt(pl.dir==="LONG"?pl.entry+pl.riskDist*(pl.beR||1):pl.entry-pl.riskDist*(pl.beR||1),m.dec)}). Max ${pl.maxDay||2} trades/day · max daily loss 2%. ${live?"Invalidated beyond stop-loss.":"Levels activate only when grade improves to A or A+."}</p>
+   <p class="muted" style="margin:8px 0">📐 ${pl.tf.label}<br>Move SL to breakeven at +1R (${fmt(pl.dir==="LONG"?pl.entry+pl.riskDist*(pl.beR||1):pl.entry-pl.riskDist*(pl.beR||1),m.dec)}). Max ${pl.maxDay||2} trades/day · max daily loss 2%. ${live?"Invalidated beyond stop-loss.":"Levels activate only when grade improves to A or A+."}</p>
    ${newsBlock()?'<div class="muted" style="margin:8px 0;color:var(--gold)">🗞️ News window — new trade pop-ups paused until '+new Date(new Date(newsBlock().date).getTime()+15*60000).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false})+'</div>':""}
    <div id="openTrades">${keepOpen}</div>
    <div id="sessions">${keepSess}</div>
@@ -787,7 +614,7 @@ async function syncServerTrades(){if(typeof TOKEN==="undefined"||!TOKEN)return;
    const key=st.id+":"+(ev||"");
    if(ev&&!seen.includes(key)&&(Date.now()-(st.activatedAt||st.closedAt||st.openedAt||0)<864e5)){
      const m=MARKETS.find(x=>x.id===st.market);const d=DATA[st.market];
-     if(m&&d&&!(ev==="running"&&newsBlock())){showPopup(ev==="running"?"▶️ TRADE RUNNING":ev==="be"&&st.status==="running"?(st.bePips?"🛡️ +"+st.bePips+" PIPS — MOVE TO BREAKEVEN":"🛡️ 1:1 REACHED — MOVE TO BREAKEVEN"):ev==="win"?(st.strategy==="bos"?"🎯 FULL TP +100 PIPS":"✅ TRADE WIN"):ev==="loss"?"❌ TRADE LOSS -1R":"🟡 BREAKEVEN 0R",d,st,"Server trade — same for all subscribers.");}
+     if(m&&d&&!(ev==="running"&&newsBlock())){showPopup(ev==="running"?"▶️ TRADE RUNNING":ev==="be"&&st.status==="running"?"🛡️ 1:1 REACHED — MOVE TO BREAKEVEN":ev==="win"?"✅ TRADE WIN":ev==="loss"?"❌ TRADE LOSS -1R":"🟡 BREAKEVEN 0R",d,st,"Server trade — same for all subscribers.");}
      seen.push(key);}}
   localStorage.setItem("mmb-seen-events",JSON.stringify(seen.slice(-200)));
   if(changed)localStorage.setItem("mmb-trades",JSON.stringify(trades));
@@ -804,7 +631,7 @@ function updateTrades(){
   let trades=getTrades(),changed=false;
   for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;
    // Track open trades from removed (legacy) strategies to TP/SL/BE too; both active strategies open new paper trades so their overall R can be compared fairly.
-   const stratIds=[...new Set([...ACTIVE_STRATEGIES.filter(id=>id!=="bos"),...trades.filter(t=>t.market===m.id&&(t.status==="pending"||t.status==="running")).map(t=>t.strategy||"trend")])];
+   const stratIds=[...new Set([...ACTIVE_STRATEGIES,...trades.filter(t=>t.market===m.id&&(t.status==="pending"||t.status==="running")).map(t=>t.strategy||"trend")])];
    for(const stratId of stratIds){
     if((stratId==="scalp1"||stratId==="scalp3")&&m.id!=="gold")continue;
     if(stratId==="indexvwap"&&m.id==="gold")continue;
@@ -814,7 +641,7 @@ function updateTrades(){
     let open=trades.find(t=>t.market===m.id&&(t.strategy||"trend")===stratId&&(t.status==="pending"||t.status==="running"));
     // Stale pending entries expire instead of blocking new setups or activating late at an old price:
     // SMC+FVG limit entries stay valid 6h for the FVG retrace; Trend pullback entries expire after 4h (same as the MT5 EA).
-    if(open&&open.status==="pending"&&Date.now()-(open.openedAt||0)>(stratId==="cisd"?(m.id==="gold"?24*3600e3:6*3600e3):stratId==="smc"?6*3600e3:stratId==="topg"?2*3600e3:stratId==="bos"?60*60e3:4*3600e3)){
+    if(open&&open.status==="pending"&&Date.now()-(open.openedAt||0)>(stratId==="cisd"?(m.id==="gold"?24*3600e3:6*3600e3):stratId==="smc"?6*3600e3:stratId==="topg"?2*3600e3:4*3600e3)){
       open.status="expired";open.expiredAt=Date.now();changed=true;open=null;}
     // Both active strategies open paper trades automatically (A/A+ pop-up still shows only for the selected one);
     // legacy strategies never open new trades, they only finish.
@@ -822,8 +649,8 @@ function updateTrades(){
     const dayStart=new Date();dayStart.setHours(0,0,0,0);
     const todayCount=trades.filter(t=>t.strategy===stratId&&(t.openedAt||0)>=dayStart.getTime()).length;
     if((pl.grade==="A"||pl.grade==="A+")&&(!pl.maxDay||todayCount<pl.maxDay)&&!newsBlock()){
-      trades.push({id:m.id+"-"+stratId+"-"+pl.dir+"-"+(pl.zoneTime||Math.round(pl.entry*100))+(stratId==="bos"?"-tap"+(pl.tap||1):""),market:m.id,strategy:stratId,rr:pl.rr,dir:pl.dir,grade:pl.grade,entry:pl.entry,
-        sl:pl.sl,tp:pl.tp,size:pl.size,openedAt:Date.now(),status:"pending",be:false,beR:pl.beR||1,bePips:pl.bePips||null,partialR:pl.partialR||null,partialTaken:false,partials:pl.partials||null,partialsTaken:[],zoneTime:pl.zoneTime||null,tap:pl.tap||null,entryHalf:!!pl.entryHalf,riskMult:pl.riskMult||1,biasAgainst:!!pl.biasAgainst});
+      trades.push({id:m.id+"-"+stratId+"-"+pl.dir+"-"+(pl.zoneTime||Math.round(pl.entry*100)),market:m.id,strategy:stratId,rr:pl.rr,dir:pl.dir,grade:pl.grade,entry:pl.entry,
+        sl:pl.sl,tp:pl.tp,size:pl.size,openedAt:Date.now(),status:"pending",be:false,beR:pl.beR||1,partialR:pl.partialR||null,partialTaken:false,zoneTime:pl.zoneTime||null,riskMult:pl.riskMult||1,biasAgainst:!!pl.biasAgainst});
       changed=true;open=trades[trades.length-1];}}
     if(!open)continue;
     const price=d.price;
@@ -831,11 +658,9 @@ function updateTrades(){
       // Invalid pending setup: price ran to TP without entry, direction flipped, or grade lost -> remove from open trades
       const plNow=ACTIVE_STRATEGIES.includes(stratId)?plan(d,stratId):null;
       const ranAway=open.dir==="LONG"?price>=open.tp:price<=open.tp;
-      if(ranAway||(plNow&&(plNow.dir!==open.dir||(stratId==="bos"?(plNow.zoneTime!==open.zoneTime||plNow.tap!==open.tap):plNow.grade==="C")))){
+      if(ranAway||(plNow&&(plNow.dir!==open.dir||plNow.grade==="C"))){
         open.status="expired";open.expiredAt=Date.now();changed=true;continue;}
       let hit=open.dir==="LONG"?price<=open.entry:price>=open.entry;
-      // BOS tap already happened (app opened after touch): fill at entry.
-      if(stratId==="bos"&&!open.entryHalf&&plNow&&plNow.zoneTime===open.zoneTime&&(plNow.taps||0)>=(open.tap||1))hit=true;
       if(hit&&newsBlock()){open.status="expired";open.expiredAt=Date.now();changed=true;continue;}
       if(hit){open.status="running";open.activatedAt=Date.now();changed=true;
         showPopup("▶️ TRADE RUNNING",d,open,"Entry reached — trade is live.");}}
@@ -844,36 +669,21 @@ function updateTrades(){
       if(open.partialR&&r>=open.partialR&&!open.partialTaken){open.partialTaken=true;changed=true;
         showPopup("💰 50% PARTIAL +"+open.partialR+"R",d,open,
           "Price reached +"+open.partialR+"R. Book 50% partial and move SL to entry "+fmt(open.entry,d.dec)+" (breakeven) — remaining 50% runs to TP "+(open.rr||3)+"R risk-free.");}
-      if(open.partials){open.partialsTaken=open.partialsTaken||[];
-        open.partials.forEach((p,idx)=>{if(r>=p.r&&!open.partialsTaken.includes(idx)){
-          open.partialsTaken.push(idx);changed=true;
-          const closedPct=open.partials.slice(0,idx+1).reduce((a,x)=>a+x.pct,0);
-          showPopup("💰 PARTIAL +"+p.pips+" PIPS",d,open,
-            "Price reached +"+p.pips+" pips. Close "+p.pct+"% here ("+closedPct+"% total closed) — remaining "+(100-closedPct)+"% runs to TP 100 pips.");}});}
       if(r>=(open.beR||1)&&!open.be){open.be=true;changed=true;
-        showPopup(open.bePips?"🛡️ +"+open.bePips+" PIPS — MOVE TO BREAKEVEN":"🛡️ 1:1 REACHED — MOVE TO BREAKEVEN",d,open,
-          "Price reached "+(open.bePips?"+"+open.bePips+" pips":"+1R")+". Move stop-loss to entry "+fmt(open.entry,d.dec)+" — trade is now risk-free.");}
+        showPopup("🛡️ 1:1 REACHED — MOVE TO BREAKEVEN",d,open,
+          "Price reached +1R. Move stop-loss to entry "+fmt(open.entry,d.dec)+" — trade is now risk-free.");}
       const tpHit=open.dir==="LONG"?price>=open.tp:price<=open.tp;
       const slHit=open.dir==="LONG"?price<=open.sl:price>=open.sl;
       const beHit=open.be&&(open.dir==="LONG"?price<=open.entry:price>=open.entry);
       if(tpHit||slHit||beHit){
         open.status=tpHit?"win":beHit&&!slHit?"be":"loss";
         open.closedAt=Date.now();open.closePrice=price;
-        if(open.partials&&(open.partialsTaken||[]).length){
-          const taken=open.partials.filter((p,idx)=>open.partialsTaken.includes(idx));
-          const closedFrac=taken.reduce((a,p)=>a+p.pct,0)/100;
-          const banked=taken.reduce((a,p)=>a+(p.pct/100)*p.r,0);
-          const restR=open.status==="win"?(open.rr||3.33):open.status==="be"?0:-1;
-          open.resultR=banked+(1-closedFrac)*restR;
-          if(open.resultR>0)open.status="win";
-        }else{
-          open.resultR=open.partialTaken
-            ?(open.status==="win"?0.5*open.partialR+0.5*(open.rr||3):open.status==="be"?0.5*open.partialR:0.5*open.partialR-0.5)
-            :(open.status==="win"?(open.rr||1.67):open.status==="be"?0:-1);
-          if(open.partialTaken&&open.resultR>0)open.status="win";
-        }
+        open.resultR=open.partialTaken
+          ?(open.status==="win"?0.5*open.partialR+0.5*(open.rr||3):open.status==="be"?0.5*open.partialR:0.5*open.partialR-0.5)
+          :(open.status==="win"?(open.rr||1.67):open.status==="be"?0:-1);
+        if(open.partialTaken&&open.resultR>0)open.status="win";
         changed=true;
-        showPopup(open.status==="win"?(open.strategy==="bos"?"🎯 FULL TP +100 PIPS":"✅ TRADE WIN +"+(open.rr||1.67).toFixed(2)+"R"):open.status==="be"?"🟡 BREAKEVEN 0R":"❌ TRADE LOSS -1R",
+        showPopup(open.status==="win"?"✅ TRADE WIN +"+(open.rr||1.67).toFixed(2)+"R":open.status==="be"?"🟡 BREAKEVEN 0R":"❌ TRADE LOSS -1R",
           d,open,"Closed at "+fmt(price,d.dec)+". Result saved to your calendar.");}
     }}}
   if(changed)saveTrades(trades);
@@ -889,7 +699,7 @@ async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)
    t._r=(t.resultR!=null?t.resultR:(t.r!=null?t.r:0));return t;});
   window.__allServerTrades=trades;
   trades=trades.filter(t=>["running","pending"].includes(t.status)||isToday(t.closedAt||t.updatedAt||t.openedAt));}catch(e){el.innerHTML="Login to see server stats";return;}
- const names={smc:["🧠","SMC","Sweep + FVG"],cisd:["⚡","CISD","Sweep + CISD 3R"],trend:["📈","Trend","A/A+ legacy"],bos:["⚡","BOS","SMSFX 1m"],topg:["🎯","TopG","TJL/QML A+ Gold"]};
+ const names={smc:["🧠","SMC","Sweep + FVG"],cisd:["⚡","CISD","Sweep + CISD 3R"],trend:["📈","Trend","A/A+ legacy"],topg:["🎯","TopG","TJL/QML A+ Gold"]};
  el.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">'
  +["smc","cisd","topg"].map(id=>{const t=trades.filter(x=>(x.strategy||"trend")===id);
   const w=t.filter(x=>x._w).length,l=t.filter(x=>x._l).length,b=t.filter(x=>x._b).length;
@@ -987,7 +797,7 @@ function showPopup(title,m,tr,note){phoneNotify(title,(m?m.name+" ":"")+(note||"
   document.getElementById("aplusBox").innerHTML=`
    <div class="big">${title}</div>
    <div class="sig ${tr.dir==="LONG"?"buy":"sell"}" style="font-size:22px">${m.name} ${tr.dir} · Grade ${tr.grade}</div>
-   <p class="muted">${STRATEGIES[tr.strategy||"trend"].name} · ${(tr.rr||1.67).toFixed(2)}R target</p>
+   <p class="muted">${(STRATEGIES[tr.strategy||"trend"]||{name:tr.strategy||"trend"}).name} · ${(tr.rr||1.67).toFixed(2)}R target</p>
    <div class="kv"><span>🎯 Entry</span><b>${fmt(tr.entry,m.dec)}</b></div>
    <div class="kv"><span>🛑 Stop-loss</span><b style="color:var(--red)">${fmt(tr.sl,m.dec)}</b></div>
    <div class="kv"><span>✅ Take-profit</span><b style="color:var(--green)">${fmt(tr.tp,m.dec)}</b></div>
@@ -1041,36 +851,28 @@ function openTradesHtml(){
     const r=d&&t.status==="running"?tradeR(t,d.price):0;
     const pctBar=Math.max(0,Math.min(100,(r+1)/((t.rr||1.67)+1)*100));
     const dec=d?d.dec:2;
-    const isBos=t.strategy==="bos";
-    const unit=isBos?" pips":" pts";
-    const dist=v=>d?Math.abs(d.price-v)/(isBos?(BOS_FEEDS[t.market]?BOS_FEEDS[t.market].pip:0.10):1):0;
+    const unit=" pts";
+    const dist=v=>d?Math.abs(d.price-v):0;
     const bePrice=t.entry+(t.dir==="LONG"?1:-1)*Math.abs(t.entry-t.sl)*(t.beR||1);
     const partialR=t.partialR||(t.strategy==="smc"||t.strategy==="cisd"?1.5:null);
     const partialPrice=partialR?t.entry+(t.dir==="LONG"?1:-1)*Math.abs(t.entry-t.sl)*partialR:null;
-    const bosPartials=t.partials||(isBos?[{pips:40,pct:40},{pips:60,pct:30}]:null);
-    const pipSize=BOS_FEEDS[t.market]?BOS_FEEDS[t.market].pip:0.10;
-    const bosPartialRows=(bosPartials&&t.status==="running")?bosPartials.map((p,idx)=>{
-      const pp=t.entry+(t.dir==="LONG"?1:-1)*p.pips*pipSize;
-      const taken=(t.partialsTaken||[]).includes(idx);
-      const cum=bosPartials.slice(0,idx+1).reduce((a,x)=>a+x.pct,0);
-      return `<div class="kv" style="border:none;padding:2px 0"><span class="muted">💰 Partial ${cum}%</span><b style="color:var(--gold)">${taken?"taken ✅ +"+p.pips+" pips locked":"close "+p.pct+"% at +"+p.pips+" pips ("+fmt(pp,dec)+")"+(d?" · "+dist(pp).toFixed(0)+unit+" away":"")}</b></div>`;}).join(""):"";
     const partialRow=(partialR&&t.status==="running")?`<div class="kv" style="border:none;padding:2px 0"><span class="muted">💰 Partial close 50%</span><b style="color:var(--gold)">${t.partialTaken?"taken ✅ +"+partialR+"R locked · SL at entry":"at +"+partialR+"R ("+fmt(partialPrice,dec)+")"+(d?" · "+dist(partialPrice).toFixed(0)+unit+" away":"")}</b></div>`:"";
     return `<div style="border:1px solid var(--border,#333);border-radius:12px;padding:12px;margin:8px 0">
      <div class="kv" style="border:none;padding:0"><span><b>${t.market.toUpperCase()} ${t.dir}</b> · ${t.status==="running"?"▶️ Running":"⏳ Pending"}</span>
      <b style="color:${r>=0?"var(--green)":"var(--red)"}">${t.status==="running"?(r>=0?"+":"")+r.toFixed(2)+"R · $"+(r>=0?"+":"")+(r*(t.riskMult||1)).toFixed(2):""}</b></div>
-     <div class="muted" style="margin:2px 0 8px">${STRATEGIES[t.strategy||"trend"].name} · Grade ${t.grade}${isBos&&t.tap?" · tap "+t.tap:""}${t.be?" · 🛡️ breakeven set":""}${t.biasAgainst?" · ⚠️ half risk (against bias)":""}</div>
+     <div class="muted" style="margin:2px 0 8px">${(STRATEGIES[t.strategy||"trend"]||{name:t.strategy||"trend"}).name} · Grade ${t.grade}${t.be?" · 🛡️ breakeven set":""}${t.biasAgainst?" · ⚠️ half risk (against bias)":""}</div>
      <div class="pbar"><i style="width:${pctBar}%;background:${r>=0?"var(--green)":"var(--red)"}"></i></div>
      <div class="kv" style="border:none;padding:6px 0 0"><span class="muted">🎯 Entry</span><b>${fmt(t.entry,dec)}</b></div>
      <div class="kv" style="border:none;padding:2px 0"><span class="muted">📍 Now</span><b>${d?fmt(d.price,dec):"—"}</b></div>
      <div class="kv" style="border:none;padding:2px 0"><span class="muted">🛑 Stop-loss${t.be?" (at entry)":""}</span><b style="color:var(--red)">${fmt(t.be?t.entry:t.sl,dec)}${d?" · "+dist(t.be?t.entry:t.sl).toFixed(0)+unit+" away":""}</b></div>
      <div class="kv" style="border:none;padding:2px 0"><span class="muted">✅ Take-profit</span><b style="color:var(--green)">${fmt(t.tp,dec)}${d?" · "+dist(t.tp).toFixed(0)+unit+" away":""}</b></div>
-     ${partialRow}${bosPartialRows}
-     ${partialR?"":`<div class="kv" style="border:none;padding:2px 0"><span class="muted">🛡️ Breakeven</span><b>${t.be?"set ✅":(t.bePips?"at +"+t.bePips+" pips ("+fmt(bePrice,dec)+")":"at +1R ("+fmt(bePrice,dec)+")")}</b></div>`}
+     ${partialRow}
+     ${partialR?"":`<div class="kv" style="border:none;padding:2px 0"><span class="muted">🛡️ Breakeven</span><b>${t.be?"set ✅":"at +1R ("+fmt(bePrice,dec)+")"}</b></div>`}
      </div>`}).join("")
     :'<p class="muted">No running or pending trades. A Grade A/A+ setup opens one automatically.</p>';
   if(legacyOpen.length)html+=legacyOpen.map(t=>{const d=DATA[t.market];
     const r=d&&t.status==="running"?tradeR(t,d.price):0;
-    return `<p class="muted" style="margin:6px 0">Legacy · ${t.market.toUpperCase()} ${t.dir} · ${STRATEGIES[t.strategy||"trend"].name} · ${t.status==="running"?"Running "+(r>=0?"+":"")+r.toFixed(2)+"R":"Pending"} — removed strategy, closes at TP/SL, no new trades.</p>`}).join("");
+    return `<p class="muted" style="margin:6px 0">Legacy · ${t.market.toUpperCase()} ${t.dir} · ${(STRATEGIES[t.strategy||"trend"]||{name:t.strategy||"trend"}).name} · ${t.status==="running"?"Running "+(r>=0?"+":"")+r.toFixed(2)+"R":"Pending"} — removed strategy, closes at TP/SL, no new trades.</p>`}).join("");
   return html;
 }
 function renderResults(){
@@ -1103,8 +905,8 @@ function renderResults(){
     <div class="card"><div class="muted">Win rate</div><div class="price" style="color:var(--green)">${decided?pct+"%":"—"}</div></div>
     <div class="card"><div class="muted">Avg duration</div><div class="price">${avgDur?Math.floor(avgDur/60)+"h "+(avgDur%60)+"m":"—"}</div></div></div>`;
   if(bestT)statsHtml+=`<div class="grid" style="margin:10px 0">
-    <div class="card"><div class="muted">🏆 Best trade</div><div class="price" style="color:var(--green)">${bestT.resultR>=0?"+":""}${bestT.resultR.toFixed(2)}R</div><div class="muted">${bestT.market.toUpperCase()} ${bestT.dir} · ${STRATEGIES[bestT.strategy||"trend"].name}</div></div>
-    <div class="card"><div class="muted">📉 Worst trade</div><div class="price" style="color:var(--red)">${worstT.resultR>=0?"+":""}${worstT.resultR.toFixed(2)}R</div><div class="muted">${worstT.market.toUpperCase()} ${worstT.dir} · ${STRATEGIES[worstT.strategy||"trend"].name}</div></div></div>`;
+    <div class="card"><div class="muted">🏆 Best trade</div><div class="price" style="color:var(--green)">${bestT.resultR>=0?"+":""}${bestT.resultR.toFixed(2)}R</div><div class="muted">${bestT.market.toUpperCase()} ${bestT.dir} · ${(STRATEGIES[bestT.strategy||"trend"]||{name:bestT.strategy||"trend"}).name}</div></div>
+    <div class="card"><div class="muted">📉 Worst trade</div><div class="price" style="color:var(--red)">${worstT.resultR>=0?"+":""}${worstT.resultR.toFixed(2)}R</div><div class="muted">${worstT.market.toUpperCase()} ${worstT.dir} · ${(STRATEGIES[worstT.strategy||"trend"]||{name:worstT.strategy||"trend"}).name}</div></div></div>`;
   statsHtml+='<div style="margin:12px 0 4px;font-weight:700">By strategy · overall</div><div class="grid" style="margin:8px 0">'+ACTIVE_STRATEGIES.map(id=>{const c=trades.filter(t=>t.closedAt&&(t.strategy||"trend")===id);
     const w=c.filter(t=>t.status==="win").length,l=c.filter(t=>t.status==="loss").length,b=c.filter(t=>t.status==="be").length;
     const nr=c.reduce((a,t)=>a+(t.resultR||0)*(t.riskMult||1),0);
@@ -1149,7 +951,7 @@ function renderResults(){
         const dc=monthClosed.filter(x=>new Date(x.closedAt).toDateString()===new Date(t.closedAt).toDateString());
         const nr=dc.reduce((a,x)=>a+(x.resultR||0)*(x.riskMult||1),0);
         closedHtml+=`<div class="kv" style="margin-top:10px"><span><b>${dayLabel}</b></span><b style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</b></div>`;}
-      closedHtml+=`<div class="kv"><span>${t.status==="win"?"WIN":t.status==="be"?"BE":"LOSS"} · ${t.market.toUpperCase()} ${t.dir} · ${STRATEGIES[t.strategy||"trend"].name} · ${new Date(t.closedAt).toLocaleString([],{hour:"2-digit",minute:"2-digit",hour12:false})}</span><b style="color:${t.resultR>=0?"var(--green)":"var(--red)"}">${t.resultR>=0?"+":""}${t.resultR.toFixed(2)}R</b></div>`;
+      closedHtml+=`<div class="kv"><span>${t.status==="win"?"WIN":t.status==="be"?"BE":"LOSS"} · ${t.market.toUpperCase()} ${t.dir} · ${(STRATEGIES[t.strategy||"trend"]||{name:t.strategy||"trend"}).name} · ${new Date(t.closedAt).toLocaleString([],{hour:"2-digit",minute:"2-digit",hour12:false})}</span><b style="color:${t.resultR>=0?"var(--green)":"var(--red)"}">${t.resultR>=0?"+":""}${t.resultR.toFixed(2)}R</b></div>`;
     }
   } else closedHtml+='<p class="muted">No closed trades this month yet.</p>';
   el.innerHTML=html+statsHtml+closedHtml;
@@ -1389,9 +1191,8 @@ function manualRefresh(){
 }
 async function refresh(){
   for(const m of MARKETS){try{DATA[m.id]=await fetchMarket(m);}catch(e){console.warn(m.id,e);}}
-  for(const k in BOS_FEEDS){const f=BOS_FEEDS[k];
-    if(f.lastClose&&DATA[k]){f.offset=clamp(DATA[k].price-f.lastClose,-f.clamp,f.clamp);f.offsetSet=true;
-      if(f.state&&f.lock.zoneTime!==f.state.zoneTime)f.lock=bosLockFor(k,f.state);}}
+  for(const k in PRICE_FEEDS){const f=PRICE_FEEDS[k];
+    if(f.lastClose&&DATA[k]){f.offset=clamp(DATA[k].price-f.lastClose,-f.clamp,f.clamp);f.offsetSet=true;}}
   try{SMC=await (await fetch("smc.json?t="+Date.now())).json();}catch(e){}
   // TopG state rides in smc.json (refreshed by smc.yml); topg.json is fallback.
   try{const tgFile=await (await fetch("topg.json?t="+Date.now())).json();
@@ -1401,7 +1202,7 @@ async function refresh(){
   try{STRUCT=await (await fetch("structure.json?t="+Date.now())).json();}catch(e){}
   render();updateTrades();checkAPlus();renderResults();updateOpenTrades();
 }
-startBosFeed();refresh();chart();setInterval(refresh,60000);
+startPriceFeed();refresh();chart();setInterval(refresh,60000);
 if(new URLSearchParams(location.search).get("test")==="aplus")
   setTimeout(()=>{const m=DATA[current];if(m){const pl=plan(m);showAPlus(m,pl);
     // Test push + Telegram: unique key so server dedupe never blocks the test.
@@ -1409,12 +1210,6 @@ if(new URLSearchParams(location.search).get("test")==="aplus")
       headers:{"apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"},
       body:JSON.stringify({type:"setup",key:"test-"+Date.now(),title:"🧪 TEST A+ setup — Market Monitor",
         body:"Closed-app push + Telegram working. "+m.name+" "+pl.dir+" Grade "+pl.grade})}).catch(()=>{});}},2500);
-if(new URLSearchParams(location.search).get("test")==="fulltp")
-  setTimeout(()=>{const m=DATA.gold||{name:"Gold",dec:2,price:3642.50};
-    const entry=Math.round((m.price-10)*100)/100;
-    showPopup("🎯 FULL TP +100 PIPS",m,{dir:"LONG",grade:"A+",strategy:"bos",rr:100/30,
-      entry:entry,sl:entry-3,tp:entry+10},
-      "Sample pop-up — no trade saved. Closed at "+fmt(entry+10,m.dec)+".");},2500);
 
 // ---- High-impact news: list + 30-min pop-up ----
 let NEWS=[];

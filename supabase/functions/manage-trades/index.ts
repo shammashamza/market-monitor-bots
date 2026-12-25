@@ -42,8 +42,7 @@ function manage(t: any, price: number, news: boolean): boolean {
   if (t.status === "pending") {
     const maxAge = t.strategy === "cisd" ? (t.market === "gold" ? 24 * 3600e3 : 6 * 3600e3)
       : t.strategy === "smc" ? 6 * 3600e3
-      : t.strategy === "topg" ? 2 * 3600e3
-      : t.strategy === "bos" ? 60 * 60e3 : 4 * 3600e3;
+      : t.strategy === "topg" ? 2 * 3600e3 : 4 * 3600e3;
     const ranAway = long ? price >= t.tp : price <= t.tp;
     if (now - (t.openedAt || 0) > maxAge || ranAway) {
       t.status = "expired"; t.expiredAt = now; return true;
