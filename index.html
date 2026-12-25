@@ -1436,8 +1436,8 @@ base.forEach(p=>{const d=(typeof DATA!=="undefined")?DATA[p[0]]:null;const score
 const strength=score==null?0.15:Math.max(.12,Math.min(.92,Math.abs(score)/100));
 const px=cx+Math.cos(p[2])*R*strength,py=cy+Math.sin(p[2])*R*strength;
 const col=score==null?"#94a3b8":score>=0?"#4ade80":"#f87171";
-x.beginPath();x.arc(px,py,9,0,7);x.shadowColor=col;x.shadowBlur=24;x.fillStyle=col;x.fill();x.shadowBlur=0;
-x.beginPath();x.arc(px,py,20,0,7);x.strokeStyle=col;x.stroke();
+x.beginPath();x.arc(px,py,16,0,7);x.shadowColor=col;x.shadowBlur=24;x.fillStyle=col;x.fill();x.shadowBlur=0;
+x.beginPath();x.arc(px,py,30,0,7);x.strokeStyle=col;x.stroke();
 x.fillStyle="#fff";x.font="bold 20px sans-serif";x.fillText(p[1]+(score==null?" …":" "+(score>0?"+":"")+Math.round(score)),px+14,py+6);
 cap.push(p[1]+" "+(score==null?"loading":(score>0?"+":"")+Math.round(score)));});
 const capEl=document.getElementById("mmRadarCap");if(capEl)capEl.textContent=cap.join(" · ")+" — distance = confidence strength, green long / red short";
