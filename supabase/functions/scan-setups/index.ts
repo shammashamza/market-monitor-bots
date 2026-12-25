@@ -31,6 +31,22 @@ async function derivCandles(symbol:string){
   return out.slice(-500);
  }catch(e){console.log("yahoo candles failed",y,String(e));return [];}
 }
+// OANDA fallback (token = Supabase secret, never in repo): used only
+// when TradingView price fails. Spot scale matches app/TV scale.
+const OANDA_INST:Record<string,string>={gold:"XAU_USD",us100:"NAS100_USD",spx:"SPX500_USD"};
+async function oandaPrice(id:string):Promise<number>{
+ const token=Deno.env.get("OANDA_TOKEN"),account=Deno.env.get("OANDA_ACCOUNT_ID");
+ if(!token||!account)return 0;
+ const host=Deno.env.get("OANDA_ENV")==="live"?"api-fxtrade.oanda.com":"api-fxpractice.oanda.com";
+ try{
+  const r=await fetch(`https://${host}/v3/accounts/${account}/pricing?instruments=${OANDA_INST[id]}`,
+   {headers:{Authorization:"Bearer "+token}});
+  if(!r.ok)return 0;
+  const p=(await r.json())?.prices?.[0];
+  const bid=+(p?.bids?.[0]?.price||0),ask=+(p?.asks?.[0]?.price||0);
+  return bid>0&&ask>0?(bid+ask)/2:0;
+ }catch(e){console.log("oanda price failed",id,String(e));return 0;}
+}
 async function tvReads(m:any){
  const sfx=[["1m","|1"],["3m","|3"],["5m","|5"],["15m","|15"],["1h","|60"],["4h","|240"]];
  let fields=["close","change","high","low","VWAP|5","EMA20|5"];
@@ -119,9 +135,12 @@ Deno.serve(async(req)=>{
     if(Math.abs(off)/tv.price>0.001)
       candles=candles.map((c:any)=>({t:c.t,o:c.o+off,h:c.h+off,l:c.l+off,c:c.c+off}));
   }
-  const price=tv?tv.price:(candles.length?candles[candles.length-1].c:0);
-  if(!price||!tv){summary[m.id]="no data";continue;}
-  const reads=tv.reads;
+  let price=tv?tv.price:0,feedSource="tradingview";
+  if(!price){price=await oandaPrice(m.id);if(price)feedSource="oanda";}
+  if(!price&&candles.length){price=candles[candles.length-1].c;feedSource="yahoo";}
+  if(!price){summary[m.id]="no data";continue;}
+  // Neutral reads if TV down: bias NEUTRAL, no half-risk penalty.
+  const reads=tv?tv.reads:["3m","5m","15m","1h","4h"].map(label=>({label,e9:price,e21:price,rsi:50,mh:0,atr:0,score:0}));
   const plans:any[]=[];
 
   // SMC from smc.json
@@ -162,7 +181,7 @@ Deno.serve(async(req)=>{
   }
 
   for(let i=plans.length-1;i>=0;i--)if(!STRAT_ON[plans[i].strategy])plans.splice(i,1);
-  summary[m.id]={price,candles:candles.length,plans:plans.map((p:any)=>p.strategy+":"+p.grade+p.dir)};
+  summary[m.id]={price,feedSource,candles:candles.length,plans:plans.map((p:any)=>p.strategy+":"+p.grade+p.dir)};
   for(const pl of plans){
    if(pl.grade!=="A"&&pl.grade!=="A+")continue;
    await setupAlert(m,pl,pl.name);

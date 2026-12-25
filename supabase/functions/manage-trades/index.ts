@@ -12,6 +12,29 @@ const db = createClient(SB_URL, SERVICE);
 // Yahoo futures (GC=F/NQ=F/ES=F) sit on a different scale and must not
 // manage app-scale trades.
 const TV: Record<string, string> = { gold: "OANDA:XAUUSD", us100: "FOREXCOM:NAS100", spx: "SP:SPX" };
+// OANDA fallback (token = Supabase secret, never in repo) for markets
+// TradingView fails on. Spot scale matches app scale; 5% scale guard
+// below still applies before any trade is managed.
+const OANDA_INST: Record<string, string> = { gold: "XAU_USD", us100: "NAS100_USD", spx: "SPX500_USD" };
+async function oandaPrices(missing: string[]): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  const token = Deno.env.get("OANDA_TOKEN"), account = Deno.env.get("OANDA_ACCOUNT_ID");
+  if (!token || !account || !missing.length) return out;
+  const host = Deno.env.get("OANDA_ENV") === "live" ? "api-fxtrade.oanda.com" : "api-fxpractice.oanda.com";
+  try {
+    const inst = missing.map((m) => OANDA_INST[m]).join(",");
+    const r = await fetch(`https://${host}/v3/accounts/${account}/pricing?instruments=${inst}`,
+      { headers: { Authorization: "Bearer " + token } });
+    if (!r.ok) return out;
+    const d = await r.json();
+    for (const p of d.prices || []) {
+      const id = Object.keys(OANDA_INST).find((k) => OANDA_INST[k] === p.instrument);
+      const bid = +(p.bids?.[0]?.price || 0), ask = +(p.asks?.[0]?.price || 0);
+      if (id && bid > 0 && ask > 0) out[id] = (bid + ask) / 2;
+    }
+  } catch (e) { console.log("oanda prices failed", String(e)); }
+  return out;
+}
 async function prices(): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
   for (const [market, sym] of Object.entries(TV)) {
@@ -23,6 +46,11 @@ async function prices(): Promise<Record<string, number>> {
       const v = +(d?.close || 0);
       if (v > 0) out[market] = v;
     } catch (e) { console.log("tv price failed", market, String(e)); }
+  }
+  const missing = Object.keys(TV).filter((m) => !out[m]);
+  if (missing.length) {
+    const fb = await oandaPrices(missing);
+    for (const m of missing) if (fb[m] > 0) { out[m] = fb[m]; console.log("oanda fallback price", m, fb[m]); }
   }
   return out;
 }
