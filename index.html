@@ -120,7 +120,7 @@ button,select{border-radius:999px!important;min-height:40px;padding:8px 16px;fon
 <div class="tabs" id="periodTabs"></div>
 <div id="results">Loading…</div></section>
 <section class="card" id="wlbeCard" style="margin-bottom:18px"><h2>📊 💰 Profit · Today</h2><div id="wlbeBody">Loading…</div></section>
-<section class="card" id="botActivity" style="margin-top:18px"><h2>🤖 Your control room · Watch every trade, live</h2><div style="background:#04150c;border-radius:16px;padding:12px;margin:8px 0"><h3 style="color:#7CFC90;margin:4px">📡 RADAR <span style="color:#22c55e">● LIVE</span></h3><canvas id="mmRadar" width="1280" height="1040" style="width:100%"></canvas><div id="mmRadarCap" style="color:#a7f3d0;text-align:center">Gold · US100 · S&P 500</div></div><div id="botActivityBody" style="display:none">Loading bot activity…</div></section>
+<section class="card" id="botActivity" style="margin-top:18px"><h2>🤖 Your control room · Watch every trade, live</h2><div style="background:#04150c;border-radius:16px;padding:12px;margin:8px 0"><h3 style="color:#7CFC90;margin:4px">📡 RADAR <span id="radarLive" style="color:#22c55e">● LIVE</span></h3><canvas id="mmRadar" width="1280" height="1040" style="width:100%"></canvas><div id="mmRadarCap" style="color:#a7f3d0;text-align:center">Gold · US100 · S&P 500</div></div><div id="botActivityBody" style="display:none">Loading bot activity…</div></section>
 
 <div style="display:none"><h2>Pick your bot</h2><div class="grid" id="bots"></div></div>
 
@@ -505,7 +505,7 @@ function planInner(m,stratId){
           rr:(st.tpMult/st.slMult),slMult:st.slMult,tpMult:st.tpMult,atrTf:st.atrTf,totalTf:reads.length};
 }
 function renderSignal(m){
-  const pl=plan(m), live=(pl.grade==="A+"||pl.grade==="A");
+  const pl=plan(m), mst=(typeof marketState==="function"?marketState():{open:true,note:""}), live=mst.open&&(pl.grade==="A+"||pl.grade==="A");
   const keepSess=(document.getElementById("sessions")||{}).innerHTML||"";
   const keepTf=(document.getElementById("tfcounter")||{}).innerHTML||"";
   const keepSessKey=(document.getElementById("sessions")||{dataset:{}}).dataset.key||"";
@@ -515,7 +515,7 @@ function renderSignal(m){
   document.getElementById("signal").innerHTML=`
    <div class="stratSeg">${ACTIVE_STRATEGIES.map(id=>`<button class="${id===strategy?"on":""}" onclick="setStrategy('${id}')">${({smc:"🧠 SMC 3R",cisd:"⚡ CISD",topg:"🎯 TopG"}[id]||STRATEGIES[id].name)}</button>`).join("")}</div>
    <div class="muted" style="margin-bottom:8px">${STRATEGIES[strategy].desc}${(strategy==="scalp1"||strategy==="scalp3")&&m.id!=="gold"?"<br>⚠️ Scalp strategies are gold-only — no paper trade or pop-up on "+m.name+".":strategy==="indexvwap"&&m.id==="gold"?"<br>⚠️ Index EMA+VWAP is S&P 500/Nasdaq only — no paper trade or pop-up on Gold.":strategy==="magic"&&m.id!=="gold"?"<br>⚠️ Magic Lines is Gold only — no paper trade or pop-up on "+m.name+".":strategy==="topg"&&m.id!=="gold"?"<br>⚠️ TopG is Gold only — no paper trade or pop-up on "+m.name+".":strategy==="cisd"&&m.id==="spx"?"<br>⚠️ CISD is Gold + US100 only — no paper trade or pop-up on "+m.name+".":""}</div>
-   <div class="sig ${live?cls:"watch"}">${live?(pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT")+" · Grade "+pl.grade:"⚪ WAIT · Grade "+pl.grade+" — no trade (A/A+ only)"}</div>
+   <div class="sig ${live?cls:"watch"}">${live?(pl.dir==="LONG"?"🟢 LONG":"🔴 SHORT")+" · Grade "+pl.grade:!mst.open?"🔴 Market "+mst.label+" — no trade ("+(mst.note||"closed")+")":"⚪ WAIT · Grade "+pl.grade+" — no trade (A/A+ only)"}</div>
    <div class="muted">Market bias: <b style="color:${pl.marketBias&&pl.marketBias.dir==="LONG"?"var(--green)":pl.marketBias&&pl.marketBias.dir==="SHORT"?"var(--red)":"var(--muted)"}">${pl.marketBias?pl.marketBias.dir+" ("+(pl.marketBias.score>0?"+":"")+pl.marketBias.score+")":"—"}</b>${pl.biasAgainst?" · ⚠️ <b style=\"color:var(--gold)\">against bias — reduce risk to half (0.5%)</b>":""}</div>
    <div class="muted">${m.name} · ${STRATEGIES[strategy].name} confidence ${pl.score>0?"+":""}${pl.score}/100 · ${pl.aligned}/${pl.totalTf} timeframes aligned</div>
    <div>${pl.reads.map(r=>`<span class="chip" style="color:${r.score>0?"var(--green)":r.score<0?"var(--red)":"var(--muted)"}">${r.label} ${r.score>0?"▲ LONG":r.score<0?"▼ SHORT":"—"} ${r.score>0?"+":""}${r.score}</span>`).join("")}</div>
@@ -548,11 +548,34 @@ function renderSignal(m){
 function nyParts(d){const f=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",weekday:"short",hour:"numeric",minute:"numeric",hour12:false});
   const o={};f.formatToParts(d).forEach(x=>o[x.type]=x.value);
   return {day:o.weekday,h:(+o.hour)%24,m:+o.minute};}
-function isOpenAt(d){const {day,h}=nyParts(d);
+// CFD holiday calendar (Qatar date): Christmas + New Year closed all day;
+// Dec 24 / Dec 31 early close 21:00 Qatar (18:00 UTC).
+function qatarParts(d){const f=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Qatar",month:"2-digit",day:"2-digit",hour:"numeric",hour12:false});
+  const o={};f.formatToParts(d).forEach(x=>o[x.type]=x.value);
+  return {md:o.month+"-"+o.day,h:(+o.hour)%24};}
+function holidayNote(d){const q=qatarParts(d||new Date());
+  if(q.md==="12-25")return "Christmas Day — CFD markets closed";
+  if(q.md==="01-01")return "New Year's Day — CFD markets closed";
+  if((q.md==="12-24"||q.md==="12-31")&&q.h>=21)return "Holiday early close — CFD markets closed";
+  return null;}
+function isOpenAt(d){if(holidayNote(d))return false;
+  const {day,h}=nyParts(d);
   if(day==="Sat")return false;
   if(day==="Sun")return h>=18;
   if(day==="Fri")return h<17;
   return h!==17;}
+// Stale-price detection: supposed open but no Deriv tick on ANY market
+// for >10 min (after 10 min page-open grace) = Closed/Stale, not LIVE.
+const PAGE_OPEN_T=Date.now();
+function feedStale(){if(!isOpenAt(new Date()))return false;
+  const newest=Math.max(0,...Object.values(PRICE_FEEDS).map(f=>f.feedAt||0));
+  const ref=newest||PAGE_OPEN_T;
+  return Date.now()-ref>10*60000;}
+function marketState(){const hol=holidayNote();
+  if(hol)return {open:false,label:"CLOSED",note:hol};
+  if(!isOpenAt(new Date()))return {open:false,label:"CLOSED",note:"Market closed"};
+  if(feedStale())return {open:false,label:"STALE",note:"No price ticks for 10+ min — feed stale / market closed"};
+  return {open:true,label:"LIVE",note:""};}
 function nextChange(open){const t=new Date();t.setSeconds(0,0);
   for(let i=1;i<60*24*4;i++){const d=new Date(t.getTime()+i*60000);
     if(isOpenAt(d)!==open)return d;}return null;}
@@ -576,7 +599,7 @@ const SESSIONS=[
  {name:"🇺🇸 New York",tz:"America/New_York",s:[9,30],e:[16,0]}];
 function tickSessions(){
   const el=document.getElementById("sessions");if(!el||!DATA[current])return;
-  const m=DATA[current],open=isOpenAt(new Date()),nx=nextChange(open);
+  const m=DATA[current],mst=marketState(),open=mst.open,nx=nextChange(isOpenAt(new Date()));
   const left=nx?Math.max(0,Math.floor((nx-Date.now())/1000)):0;
   const rows=SESSIONS.map(x=>{const on=inSession(x.tz,...x.s,...x.e);
     return `<div class="sess"><span><span class="dot" style="background:${on?"var(--green)":"#475569"}"></span>${x.name}</span>
@@ -591,7 +614,7 @@ function tickSessions(){
    <div class="muted" style="margin-top:6px">${overlap?"🔥 London + New York overlap — highest liquidity":"Session times shown in your local time"}</div>`;
   }
   const sub=document.getElementById("sessSub");
-  if(sub)sub.textContent=m.name+" · "+(open?"closes":"opens")+" in "+fmtLeft(left)+" ("+(nx?nx.toLocaleString([],{weekday:"short",hour:"2-digit",minute:"2-digit",hour12:false}):"—")+" your time) · 24/5, daily break 17:00–18:00 ET";
+  if(sub)sub.textContent=m.name+" · "+(mst.note?mst.note+" · ":"")+(open?"closes":"opens")+" in "+fmtLeft(left)+" ("+(nx?nx.toLocaleString([],{weekday:"short",hour:"2-digit",minute:"2-digit",hour12:false}):"—")+" your time) · 24/5, daily break 17:00–18:00 ET";
 }
 function tfLeft(sec){const now=Math.floor(Date.now()/1000);return sec-(now%sec);}
 function fmtLeft(sec){const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;
@@ -1476,7 +1499,10 @@ requestAnimationFrame(draw);}draw();})();
 document.querySelectorAll("section.card").forEach(x=>{if(/Admin — Subscribers/.test(x.textContent))body.appendChild(x);else if(/^Subscription/.test(x.textContent.trim()))document.getElementById("settingsBody").appendChild(x);});
 const sel=document.getElementById("tzSel");sel.value=localStorage.getItem("mm-tz")||"Asia/Qatar";
 function tick(){try{document.getElementById("liveClock").textContent="🕐 "+new Date().toLocaleTimeString("en-GB",{timeZone:sel.value,hour12:false})+" "+sel.value.split("/").pop();}catch(e){}}
-function updLive(){try{const o=typeof isOpenAt==="function"&&isOpenAt(new Date());document.getElementById("liveBadge").innerHTML=o?'<span class="liveDot"></span> <b style="color:#22c55e">LIVE</b> · Gold · US100 · S&P 500':'<span class="closedDot"></span> <b style="color:#ef4444">CLOSED</b> · Gold · US100 · S&P 500';}catch(e){}}updLive();setInterval(updLive,60000);
+function updLive(){try{const st=typeof marketState==="function"?marketState():{open:isOpenAt(new Date()),label:"LIVE",note:""};
+  document.getElementById("liveBadge").innerHTML=st.open?'<span class="liveDot"></span> <b style="color:#22c55e">LIVE</b> · Gold · US100 · S&P 500':'<span class="closedDot"></span> <b style="color:#ef4444">'+st.label+'</b> · '+(st.note||"Gold · US100 · S&P 500");
+  const r=document.getElementById("radarLive");if(r){r.textContent=st.open?"● LIVE":"● "+st.label;r.style.color=st.open?"#22c55e":"#ef4444";}
+ }catch(e){}}updLive();setInterval(updLive,15000);
 sel.onchange=()=>{localStorage.setItem("mm-tz",sel.value);tick();if(typeof PROFILE!=="undefined"&&PROFILE&&PROFILE.is_admin&&typeof renderAdmin==="function")renderAdmin();};tick();setInterval(tick,1000);})();
 </script>
 </body>
