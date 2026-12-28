@@ -1223,7 +1223,7 @@ async function openJournal(){
    <b>${first.toLocaleDateString([],{month:"long",year:"numeric",timeZone:"UTC"})}</b>
    <button onclick="window.__calMonth='${cm===12?cy+1:cy}-${String(cm===12?1:cm+1).padStart(2,"0")}';openJournal()">›</button></div>
   <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:12px" class="muted"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>${cells}</div>
-  <button onclick="window.__journalDate=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Qatar'});openJournal()" style="margin-top:10px">All dates</button>
+  <button onclick="window.__journalDate='all';openJournal()" style="margin-top:10px">All dates</button>
   <span class="muted"> ${sel==="all"?"Showing all":sel}</span></div>`;
  let m=document.getElementById("journalModal");
  if(!m){m=document.createElement("div");m.id="journalModal";
