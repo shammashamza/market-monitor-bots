@@ -680,6 +680,7 @@ function getTrades(){let t=loadTrades();
 function tradeR(tr,price){const risk=Math.abs(tr.entry-tr.sl);
   return (tr.dir==="LONG"?price-tr.entry:tr.entry-price)/risk;}
 function updateTrades(){
+  return; // server-only trades: app never creates/closes locally
   if(!isOpenAt(new Date()))return;
   let trades=getTrades(),changed=false;
   for(const m of MARKETS){const d=DATA[m.id];if(!d)continue;
