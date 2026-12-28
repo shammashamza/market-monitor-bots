@@ -745,7 +745,7 @@ function updateTrades(){
 
 
 async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)return;
- let trades=[];try{const rows=await sbFetch("/rest/v1/server_trades?select=data&order=updated_at.desc&limit=1000&t="+Date.now());trades=rows.map(r=>r.data).filter(Boolean);
+ let trades=[];try{const rows=await sbFetch("/rest/v1/server_trades?select=data&order=updated_at.desc&limit=1000");trades=rows.map(r=>r.data).filter(Boolean);
   const todayQ=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"});
   const isToday=ts=>ts&&new Date(ts).toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"})===todayQ;
   trades=trades.map(t=>{const res=t.result||t.status;const norm=res==="win"||res==="loss"?"loss":res;
@@ -1182,7 +1182,7 @@ function selectMarket(id){current=id;render();chart();loadBotActivity();}
 function closeJournal(){const m=document.getElementById("journalModal");if(m)m.remove();window.scrollTo(0,0);}
 async function openJournal(){
  let src=window.__allServerTrades||[];
- try{const rows=await sbFetch("/rest/v1/server_trades?select=data&order=updated_at.desc&limit=1000&t="+Date.now());
+ try{const rows=await sbFetch("/rest/v1/server_trades?select=data&order=updated_at.desc&limit=1000");
   src=rows.map(r=>r.data).filter(Boolean).map(t=>{const res=t.result||t.status;
    t._w=res==="win";t._l=res==="loss";t._b=res==="be"||res==="breakeven";
    t._r=(t._b&&(t.partialTaken||t.partialDone||t.be))?0.5*(t.partialR||1.5):(t.resultR!=null?t.resultR:(t.r!=null?t.r:0));return t;});
