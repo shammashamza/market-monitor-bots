@@ -1233,7 +1233,7 @@ async function openJournal(){
  m.innerHTML=`<div style="background:var(--bg,#0b120e);color:var(--text,#fff);max-width:900px;width:100%;margin:0 auto;border-radius:16px;padding:18px">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px"><b style="font-size:18px">📓 Trade Journal</b>
   <span>
-  <button onclick="closeJournal()" style="padding:10px 18px;border-radius:999px;font-weight:700;cursor:pointer">← Back</button></span></div>
+  <button onclick="openJournal()" title="Refresh journal" style="padding:10px 14px;border-radius:999px;font-weight:700;cursor:pointer">🔄</button> <button onclick="closeJournal()" style="padding:10px 18px;border-radius:999px;font-weight:700;cursor:pointer">← Back</button></span></div>
   ${calHtml}<p class="muted">${w}W · ${l}L · ${b}BE · ${tot>=0?"+":""}${tot.toFixed(2)}R · ${list.length} trades · ${totPips>=0?"+":""}${totPips.toFixed(0)} pips total · <span style="color:#22c55e">■ Win</span> <span style="color:#ef4444">■ Loss</span> <span style="color:#eab308">■ Expired/BE</span></p>
   ${rows||'<p class="muted">No trades for this date.</p>'}</div>`;
  m.style.display="block";
