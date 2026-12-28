@@ -745,7 +745,7 @@ function updateTrades(){
 
 
 async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)return;
- let trades=[];try{const rows=await sbFetch("/rest/v1/server_trades?select=data&order=updated_at.desc&limit=1000");trades=rows.map(r=>r.data).filter(Boolean);
+ let trades=[];try{const rows=await sbFetch("/rest/v1/server_trades?select=data&order=updated_at.desc&limit=1000&t="+Date.now());trades=rows.map(r=>r.data).filter(Boolean);
   const todayQ=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"});
   const isToday=ts=>ts&&new Date(ts).toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"})===todayQ;
   trades=trades.map(t=>{const res=t.result||t.status;const norm=res==="win"||res==="loss"?"loss":res;
@@ -1182,7 +1182,7 @@ function selectMarket(id){current=id;render();chart();loadBotActivity();}
 function closeJournal(){const m=document.getElementById("journalModal");if(m)m.remove();window.scrollTo(0,0);}
 async function openJournal(){
  let src=window.__allServerTrades||[];
- try{const rows=await sbFetch("/rest/v1/server_trades?select=data&order=updated_at.desc&limit=1000");
+ try{const rows=await sbFetch("/rest/v1/server_trades?select=data&order=updated_at.desc&limit=1000&t="+Date.now());
   src=rows.map(r=>r.data).filter(Boolean).map(t=>{const res=t.result||t.status;
    t._w=res==="win";t._l=res==="loss";t._b=res==="be"||res==="breakeven";
    t._r=(t._b&&(t.partialTaken||t.partialDone||t.be))?0.5*(t.partialR||1.5):(t.resultR!=null?t.resultR:(t.r!=null?t.r:0));return t;});
@@ -1231,7 +1231,7 @@ async function openJournal(){
   m.style.cssText="position:fixed;inset:0;background:var(--bg,#0b120e);z-index:9999;overflow:auto;padding:14px;box-sizing:border-box;width:100%";
   m.onclick=e=>{if(e.target===m)m.style.display="none"};document.body.appendChild(m);}
  m.innerHTML=`<div style="background:var(--bg,#0b120e);color:var(--text,#fff);max-width:900px;width:100%;margin:0 auto;border-radius:16px;padding:18px">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px"><span style="display:flex;align-items:center;gap:8px"><b style="font-size:18px">📓 Trade Journal</b><button onclick="openJournal()" title="Refresh journal" style="padding:10px 14px;border-radius:999px;font-weight:700;cursor:pointer">🔄</button></span>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px"><span style="display:flex;align-items:center;gap:8px"><b style="font-size:18px">📓 Trade Journal</b><button onclick="this.textContent='⏳';openJournal()" title="Refresh journal" style="padding:10px 14px;border-radius:999px;font-weight:700;cursor:pointer">🔄</button></span>
   <span>
   <button onclick="closeJournal()" style="padding:10px 18px;border-radius:999px;font-weight:700;cursor:pointer">← Back</button></span></div>
   ${calHtml}<p class="muted">${w}W · ${l}L · ${b}BE · ${tot>=0?"+":""}${tot.toFixed(2)}R · ${list.length} trades · ${totPips>=0?"+":""}${totPips.toFixed(0)} pips total · <span style="color:#22c55e">■ Win</span> <span style="color:#ef4444">■ Loss</span> <span style="color:#eab308">■ Expired/BE</span></p>
