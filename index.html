@@ -231,7 +231,7 @@ const STRATEGIES={
    tfs:["5m","15m"],weights:{"5m":0.7,"15m":0.3},atrTf:"5m",zoneTf:"5m",slMult:1.5,tpMult:1.5,chartIv:"3",aScore:60,needAlign:2},
  smc:{name:"🧠 SMC 3R",desc:"Gold 1H · Nasdaq 15m · S&P 500 15m · liquidity sweep + BOS + Fair Value Gap · limit entry at FVG midpoint on retrace · SL beyond sweep · 50% partial at +1.5R, rest TP 3R · session filter Gold only · backtest 3y 1H: Gold +93R · Nasdaq +84R · S&P +142R · signal updates every 15 min",
    tfs:["15m"],weights:{"15m":1},atrTf:"15m",zoneTf:"15m",slMult:1,tpMult:3,chartIv:"15",aScore:60,needAlign:1},
- cisd:{name:"⚡ CISD 3R",desc:"Gold 1H · US100 15m only (no S&P) · liquidity sweep + CISD close beyond sweep-candle open · limit entry at CISD level on retrace · SL beyond sweep · 50% partial at +1.5R, rest TP 3R · Gold session 11am–12am Qatar · max 2 trades/day · PAPER-TEST: backtest 2026-12-25 Gold +118R / US100 +57R, not proven live · signal updates every 15 min",
+ cisd:{name:"⚡ CISD",desc:"Gold 1H · US100 15m only (no S&P) · liquidity sweep + CISD close beyond sweep-candle open · limit entry at CISD level on retrace · SL beyond sweep · 50% partial at +1.5R, rest TP 3R · Gold session 11am–12am Qatar · max 2 trades/day · PAPER-TEST: backtest 2026-12-25 Gold +118R / US100 +57R, not proven live · signal updates every 15 min",
    tfs:["15m"],weights:{"15m":1},atrTf:"15m",zoneTf:"15m",slMult:1,tpMult:3,chartIv:"15",aScore:60,needAlign:1},
  topg:{name:"🎯 TopG TJL/QML A+ (Gold)",desc:"Gold only · H1 structure · 2-candle retracement CH/CL · TJL 2 / QML A+ zone tap + confirmation candle · session 11:00–00:00 Qatar · no Dual CHoCH · SL beyond zone · 50% partial at +1R, breakeven +1R, TP 1:2 · max 2 trades/day · PAPER-TEST: backtest GC=F H1 2y 31 trades, 61% win, +3.95R, in-sample tuned, not proven · US100 backtest negative, Gold only",
    tfs:["1h"],weights:{"1h":1},atrTf:"1h",zoneTf:"1h",slMult:1,tpMult:2,chartIv:"60",aScore:60,needAlign:1},
@@ -245,7 +245,7 @@ async function loadStratSettings(){try{const rows=await sbFetch("/rest/v1/app_se
 async function adminToggleStrat(id){if(!PROFILE||!PROFILE.is_admin)return;const next=!STRAT_ON[id];if(!confirm((next?"Enable ":"Disable ")+id.toUpperCase()+" for ALL subscribers?"))return;
  try{await sbFetch("/rest/v1/app_settings?id=eq.1",{method:"PATCH",body:JSON.stringify({[id==="cisd"?"trend":id]:next})});await loadStratSettings();alert(id.toUpperCase()+(next?" enabled ✅":" disabled ⛔")+" for all subscribers");}catch(e){alert(e.message);}}
 function renderStratToggles(){const el=document.getElementById("stratToggles");if(!el)return;
- const names={smc:"🧠 SMC",cisd:"⚡ CISD 3R (Gold+US100)",trend:"📈 Trend A/A+ (legacy)",topg:"🎯 TopG TJL/QML A+ (Gold)"};
+ const names={smc:"🧠 SMC",cisd:"⚡ CISD",trend:"📈 Trend A/A+ (legacy)",topg:"🎯 TopG TJL/QML A+ (Gold)"};
  el.innerHTML="<h3 style=\"margin:0 0 8px\">🎛️ Strategies (all subscribers)</h3>"+["smc","cisd","topg"].map(id=>
  `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line,#333)"><b>${names[id]}</b><button onclick="adminToggleStrat('${id}')" style="background:${STRAT_ON[id]?"#14532d":"#7f1d1d"};color:#fff;border-radius:999px;padding:6px 16px">${STRAT_ON[id]?"✅ Enabled":"⛔ Disabled"}</button></div>`).join("")
  +'<p class="muted" style="font-size:12px">Disabled = no new setups/trades/alerts for any active subscriber. Running trades finish at TP/SL.</p>';}
@@ -753,7 +753,7 @@ async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)
    t._r=(t._b&&(t.partialTaken||t.partialDone||t.be))?0.5*(t.partialR||1.5):(t.resultR!=null?t.resultR:(t.r!=null?t.r:0));t.entry=t.entry??t.entryPrice??t.price;const risk=Math.abs(t.entry-t.sl)||Math.abs(t.tp-t.entry)/3;t._pts=(t._r||0)*risk/(t.market==="gold"?0.1:1);return t;});
   window.__allServerTrades=trades;
   trades=trades.filter(t=>["running","pending"].includes(t.status)||isToday(t.closedAt||t.updatedAt||t.openedAt));}catch(e){el.innerHTML="Login to see server stats";return;}
- const names={smc:["🧠","SMC","Sweep + FVG"],cisd:["⚡","CISD","Sweep + CISD 3R"],trend:["📈","Trend","A/A+ legacy"],topg:["🎯","TopG","TJL/QML A+ Gold"]};
+ const names={smc:["🧠","SMC","Sweep + FVG"],cisd:["⚡","CISD","Sweep + CISD"],trend:["📈","Trend","A/A+ legacy"],topg:["🎯","TopG","TJL/QML A+ Gold"]};
  el.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">'
  +["smc","cisd","topg"].map(id=>{const t=trades.filter(x=>(x.strategy||"trend")===id);
   const w=t.filter(x=>x._w).length,l=t.filter(x=>x._l).length,b=t.filter(x=>x._b).length;
