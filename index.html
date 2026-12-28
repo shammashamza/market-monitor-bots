@@ -749,7 +749,7 @@ async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)
   const isToday=ts=>ts&&new Date(ts).toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"})===todayQ;
   trades=trades.map(t=>{const res=t.result||t.status;const norm=res==="win"||res==="loss"?"loss":res;
    t._w=res==="win";t._l=res==="loss";t._b=res==="be"||res==="breakeven";
-   t._r=(t.resultR!=null?t.resultR:(t.r!=null?t.r:0));return t;});
+   t._r=(t._b&&(t.partialTaken||t.partialDone||t.be))?0.5*(t.partialR||1.5):(t.resultR!=null?t.resultR:(t.r!=null?t.r:0));t.entry=t.entry??t.entryPrice??t.price;const risk=Math.abs(t.entry-t.sl)||Math.abs(t.tp-t.entry)/3;t._pts=(t._r||0)*risk/(t.market==="gold"?0.1:1);return t;});
   window.__allServerTrades=trades;
   trades=trades.filter(t=>["running","pending"].includes(t.status)||isToday(t.closedAt||t.updatedAt||t.openedAt));}catch(e){el.innerHTML="Login to see server stats";return;}
  const names={smc:["🧠","SMC","Sweep + FVG"],cisd:["⚡","CISD","Sweep + CISD 3R"],trend:["📈","Trend","A/A+ legacy"],topg:["🎯","TopG","TJL/QML A+ Gold"]};
@@ -757,12 +757,12 @@ async function renderWlbe(){const el=document.getElementById("wlbeBody");if(!el)
  +["smc","cisd","topg"].map(id=>{const t=trades.filter(x=>(x.strategy||"trend")===id);
   const w=t.filter(x=>x._w).length,l=t.filter(x=>x._l).length,b=t.filter(x=>x._b).length;
   const run=t.filter(x=>x.status==="running"||x.status==="open").length,pen=t.filter(x=>x.status==="pending").length,exp=t.filter(x=>x.status==="expired").length,cl=t.filter(x=>x.status==="closed"&&!x._w&&!x._l&&!x._b).length;
-  const nr=t.reduce((a,x)=>a+(x._r||0)*(x.riskMult||1),0);
+  const nr=t.reduce((a,x)=>a+(x._r||0)*(x.riskMult||1),0);const npts=t.reduce((a,x)=>a+(x._pts||0),0);
   const cell=(v,lab,c)=>`<div style="text-align:center"><div style="font-size:22px;font-weight:800;color:${c}">${v}</div><div class="muted" style="font-size:11px">${lab}</div></div>`;
   return `<div${id==="topg"?' class="wlbe-topg"':""} style="background:rgba(255,255,255,.04);border:1px solid var(--line,#333);border-radius:14px;padding:12px">
    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b>${names[id][0]} ${names[id][1]}</b><small class="muted">${names[id][2]}</small></div>
    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">${cell(w,"WINS","var(--green)")}${cell(l,"LOSSES","var(--red)")}${cell(b,"BE","#eab308")}</div>
-   <div style="text-align:center;margin-top:10px;padding-top:8px;border-top:1px solid var(--line,#333)"><b style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</b> <small class="muted">total</small></div>
+   <div style="text-align:center;margin-top:10px;padding-top:8px;border-top:1px solid var(--line,#333)"><b style="color:${nr>=0?"var(--green)":"var(--red)"}">${nr>=0?"+":""}${nr.toFixed(2)}R</b> <small class="muted">total · ${npts>=0?"+":""}${npts.toFixed(0)} pips/pts</small></div>
    <div class="muted" style="text-align:center;font-size:11px;margin-top:6px">▶ ${run} running · ⏳ ${pen} pending · ⌛ ${exp} expired${cl?" · "+cl+" closed*":""}</div></div>`;}).join("")
 
  +(()=>{const all=window.__allServerTrades||[];const qd=ts=>new Date(ts).toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"});
